@@ -396,8 +396,9 @@ expense_app/
 - Account currency: dropdown of 24 common currencies + "Other…" (3-letter box); picking a currency reuses a known rate from another account.
 - Tests: test_s17.js (backend), ui11.js (UI). sw cache v10.
 
-## Stage 4 — Wealth Planner split (2026-11-22 → 2026-11-26)
+## Stage 4 — Wealth Planner split (2026-11-22 → 2026-12-09)
 - Investments moved to the separate Wealth Planner app (`docs/stage-4-plan.md`). Brokers are linked investment accounts here (`LinkedTo`): their value is read from the Wealth Planner's export tab, dividends sync in as Income (`WD…` Ids).
 - Started over instead of migrating (`docs/stage-4-start-over.md`); checked to the cent on 2026-11-24.
 - Step 7 (2026-11-26): the holdings, portfolio and trading-journal code, screens and tests were removed. `reconcile` before and after matched to the cent (every account, the total and net worth). Old tabs hidden in the Sheet, not deleted.
 - Settings got a "Refresh exchange rates" button (the old one was in the Holdings section).
+- 2026-12-09: Arm's checks closed the stage. The gold bar's old buy entry had no Account; the old investment tabs are hidden; a final `reconcile` showed both linked accounts (USD Acc → MTS Gold (USD), Other assets) reading the Wealth Planner. USD Acc's link had been cleared by an account edit and was set again.

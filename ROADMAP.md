@@ -50,13 +50,13 @@ Goal: mistakes are caught before they reach the phone.
 Goal: Money Tracker stays a fast cashflow app; assets and investments get their own app.
 Plan: [`docs/stage-4-plan.md`](docs/stage-4-plan.md) (agreed 2026-11-22).
 
-- [ ] Create the new repo + GitHub Pages site + Google Sheet + Apps Script (with Stages 1–3 built in from day one)
-- [ ] Move holdings, buy/sell/dividend, live prices, allocation & targets, returns vs index, dividends and the trading journal
+- [x] Create the new repo + GitHub Pages site + Google Sheet + Apps Script (with Stages 1–3 built in from day one)
+- [x] Move holdings, buy/sell/dividend, live prices, allocation & targets, returns vs index, dividends and the trading journal
 - [ ] Rebuild the MTS gold history from `gold_investment.xlsx`, with realized / unrealized P&L in USD
-- [ ] Copy existing Holdings, HoldingTxns, trades and portfolio settings to the new sheet
-- [ ] In Money Tracker, turn broker accounts into **linked investment accounts**: deposits and withdrawals are transfers; the value is read from the Wealth Planner
-- [ ] Check: every account balance and net worth match to the cent before and after
-- [x] Only then remove the investment code and tabs from Money Tracker (code removed 2026-11-26; hiding the old tabs is Arm's step)
+- [x] ~~Copy existing Holdings, HoldingTxns, trades and portfolio settings to the new sheet~~ Started over instead (`docs/stage-4-start-over.md`); the trading journal was copied
+- [x] In Money Tracker, turn broker accounts into **linked investment accounts**: deposits and withdrawals are transfers; the value is read from the Wealth Planner
+- [x] Check: every account balance and net worth match to the cent before and after
+- [x] Only then remove the investment code and tabs from Money Tracker (code removed 2026-11-26; old tabs hidden 2026-12-09)
 - [ ] Add asset-planning features (to be decided)
 
 **You learn:** running a multi-step project with agents — one ports code, one writes tests, one reviews.
