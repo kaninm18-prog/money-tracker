@@ -139,7 +139,7 @@ Each step is one branch → one PR → `npm run check` green → Arm reviews and
 
 ### Later in Stage 4 (separate plans)
 - **Done 2026-12-16** (Wealth-Planner#21, #22): USD cost, value and realised/unrealised P/L on each USD holding, and each broker's put in / profit / return with its parts. Built from the entries already in the Wealth Planner, so the xlsx was not needed; Arm checked the MTS profit against the statement. Original item: rebuild the MTS gold history from `gold_investment.xlsx`, with realised/unrealised P/L in USD. This uses Arm's personal statement: an agent opens it only when that is the task, and it is never committed (`.gitignore` already covers `gold_investment*`).
-- Asset-planning features (to be decided).
+- Asset-planning features: candidates listed in `ROADMAP.md` (Stage 4) on 2026-12-16, not started.
 
 ---
 
