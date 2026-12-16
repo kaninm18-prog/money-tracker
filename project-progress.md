@@ -402,3 +402,4 @@ expense_app/
 - Step 7 (2026-11-26): the holdings, portfolio and trading-journal code, screens and tests were removed. `reconcile` before and after matched to the cent (every account, the total and net worth). Old tabs hidden in the Sheet, not deleted.
 - Settings got a "Refresh exchange rates" button (the old one was in the Holdings section).
 - 2026-12-09: Arm's checks closed the stage. The gold bar's old buy entry had no Account; the old investment tabs are hidden; a final `reconcile` showed both linked accounts (USD Acc → MTS Gold (USD), Other assets) reading the Wealth Planner. USD Acc's link had been cleared by an account edit and was set again.
+- 2026-12-16: MTS gold history in USD, in the Wealth Planner (Wealth-Planner#21, #22): each broker shows money put in (opening cash counted), profit, return % and its parts; USD holdings show their P/L in USD. Matches the MTS statement.

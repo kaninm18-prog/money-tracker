@@ -1,6 +1,6 @@
 # Stage 4 plan — split out the Wealth Planner
 
-Status: **done 2026-12-09.** Agreed 2026-11-22 (decisions in section 2); steps 1–7 complete. Still open, as separate plans: the MTS gold history and asset-planning features ("Later in Stage 4").
+Status: **done 2026-12-09.** Agreed 2026-11-22 (decisions in section 2); steps 1–7 complete. Still open, as a separate plan: asset-planning features ("Later in Stage 4"). The MTS gold history in USD was done 2026-12-16.
 Goal (from `ROADMAP.md`): Money Tracker stays a fast cashflow app; assets and investments move to their own app.
 
 ---
@@ -138,7 +138,7 @@ Each step is one branch → one PR → `npm run check` green → Arm reviews and
 - Update `CLAUDE.md`: remove the "Planned" section and rewrite the investment money rule to describe linked accounts.
 
 ### Later in Stage 4 (separate plans)
-- Rebuild the MTS gold history from `gold_investment.xlsx`, with realised/unrealised P/L in USD. This uses Arm's personal statement: an agent opens it only when that is the task, and it is never committed (`.gitignore` already covers `gold_investment*`).
+- **Done 2026-12-16** (Wealth-Planner#21, #22): USD cost, value and realised/unrealised P/L on each USD holding, and each broker's put in / profit / return with its parts. Built from the entries already in the Wealth Planner, so the xlsx was not needed; Arm checked the MTS profit against the statement. Original item: rebuild the MTS gold history from `gold_investment.xlsx`, with realised/unrealised P/L in USD. This uses Arm's personal statement: an agent opens it only when that is the task, and it is never committed (`.gitignore` already covers `gold_investment*`).
 - Asset-planning features (to be decided).
 
 ---
