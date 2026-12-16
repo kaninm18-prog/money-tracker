@@ -57,7 +57,13 @@ Plan: [`docs/stage-4-plan.md`](docs/stage-4-plan.md) (agreed 2026-11-22).
 - [x] In Money Tracker, turn broker accounts into **linked investment accounts**: deposits and withdrawals are transfers; the value is read from the Wealth Planner
 - [x] Check: every account balance and net worth match to the cent before and after
 - [x] Only then remove the investment code and tabs from Money Tracker (code removed 2026-11-26; old tabs hidden 2026-12-09)
-- [ ] Add asset-planning features (to be decided)
+- [ ] Asset-planning features in the Wealth Planner. Candidates listed 2026-12-16, **not started** (Arm: not now). Before building one, write a short plan with the decisions to make, as for Stage 4.
+  - [ ] **Tax-fund planner**: this tax year's SSF / RMF / ThaiESG bought vs the yearly limits, and the room left. Reads income from Money Tracker, so it needs a new export tab (a contract change). Confirm the year's rules from an official source first; they change. Most useful before the end of a year.
+  - [ ] **Rebalancing helper**: where the next contribution should go to get back to the allocation targets (e.g. "next ฿10,000: ฿6,000 bonds, ฿4,000 gold"). Small: uses the existing targets.
+  - [ ] **Goals**: named targets with an amount and a date (retirement, a house deposit), linked holdings or brokers, progress, and the monthly amount needed at an assumed return. Needs a Goals tab.
+  - [ ] **Projection / retirement**: today's investments plus a monthly top-up at an assumed return, up to age 55 or 60 (uses the birth date already saved); "on track / short by ฿X".
+  - [ ] **Calendar**: one list of what's coming: tax-fund lots unlocking, expected dividends (XD dates), lock-in ends. Small: the data is already there.
+  - [ ] **Assets over time**: yearly depreciation for a car or electronics, and a "last valued" reminder for property, so Other assets stays realistic.
 
 **You learn:** running a multi-step project with agents — one ports code, one writes tests, one reviews.
 
