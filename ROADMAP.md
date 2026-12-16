@@ -52,7 +52,7 @@ Plan: [`docs/stage-4-plan.md`](docs/stage-4-plan.md) (agreed 2026-11-22).
 
 - [x] Create the new repo + GitHub Pages site + Google Sheet + Apps Script (with Stages 1–3 built in from day one)
 - [x] Move holdings, buy/sell/dividend, live prices, allocation & targets, returns vs index, dividends and the trading journal
-- [ ] Rebuild the MTS gold history from `gold_investment.xlsx`, with realized / unrealized P&L in USD
+- [x] MTS gold history with realized / unrealized P&L in USD (done 2026-12-16 in the Wealth Planner, from the entries already in its sheet rather than `gold_investment.xlsx`: Wealth-Planner#21, #22; matches the MTS statement)
 - [x] ~~Copy existing Holdings, HoldingTxns, trades and portfolio settings to the new sheet~~ Started over instead (`docs/stage-4-start-over.md`); the trading journal was copied
 - [x] In Money Tracker, turn broker accounts into **linked investment accounts**: deposits and withdrawals are transfers; the value is read from the Wealth Planner
 - [x] Check: every account balance and net worth match to the cent before and after
