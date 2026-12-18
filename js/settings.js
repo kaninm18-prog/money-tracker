@@ -155,6 +155,7 @@ function openSettings() {
   document.getElementById('app-version').textContent = 'Version ' + APP_VERSION;
   renderSettingsCats();
   renderBackupStatus();
+  renderBioSetting();
   openModal('settings-modal');
 }
 

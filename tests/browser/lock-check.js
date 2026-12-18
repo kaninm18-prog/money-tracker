@@ -18,6 +18,9 @@ const FAKE_URL = 'https://script.google.com/macros/s/FAKE-FOR-TESTS/exec';   // 
 const PIN = '123456', PIN2 = '654321';
 const SECRETS = ['SecretBankXYZ', 'PrivateNoteQQQ', TOKEN];
 const SHOTS = process.env.SHOTS || '';
+// The app opens on the current month, so the expense the search must find is dated in it (a fixed date stopped
+// showing once that month ended).
+const THIS_MONTH = (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })();
 
 // ── a tiny static server (WebCrypto needs a secure context: localhost counts) ──
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
@@ -38,7 +41,7 @@ function serve() {
 const backend = createBackend({ now: fixture.NOW });
 fixture.build(backend);
 backend.api({ action: 'addAccount', name: 'SecretBankXYZ', type: 'bank', startingBalance: 98765 });
-backend.api({ action: 'addExpense', date: '2026-11-03', amount: 432, category: 'Shopping', account: 'SecretBankXYZ', note: 'PrivateNoteQQQ' });
+backend.api({ action: 'addExpense', date: THIS_MONTH + '-01', amount: 432, category: 'Shopping', account: 'SecretBankXYZ', note: 'PrivateNoteQQQ' });
 const calls = [];                 // every request the app made: { action, locked, at }
 let delayNext = 0;
 let isLocked = () => false;

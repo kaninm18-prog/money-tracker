@@ -223,3 +223,32 @@ test('PINs must be exactly 6 digits', async () => {
   assert.equal(L.lockValidPin('012345'), true);
   await assert.rejects(L.lockCreateVault('1234', { token: TOKEN }));
 });
+
+// ── Face ID: the PIN encrypted under a passkey's PRF secret (js/bio.js gives the secret after Face ID) ──
+const prfOf = n => new Uint8Array(32).fill(n);
+test('Face ID: the PRF secret opens the stored PIN; another secret does not', async () => {
+  const { L } = load();
+  const cred = new Uint8Array([1, 2, 3, 4]), salt = prfOf(9);
+  const entry = await L.lockBioSeal(prfOf(7), '482916', cred, salt);
+  assert.equal(entry.v, 1);
+  assert.equal(entry.cred, L.lockB64(cred)); assert.equal(entry.salt, L.lockB64(salt));
+  assert.equal(await L.lockBioOpen(prfOf(7), entry), '482916');
+  await assert.rejects(L.lockBioOpen(prfOf(8), entry), 'a different PRF secret (another passkey) fails');
+  const edited = Object.assign({}, entry, { ct: entry.ct.slice(0, -4) + 'AAAA' });
+  await assert.rejects(L.lockBioOpen(prfOf(7), edited), 'an edited entry fails');
+  await assert.rejects(L.lockBioSeal(prfOf(7), '12345', cred, salt), 'only a valid 6-digit PIN is stored');
+});
+
+test('Face ID: the stored entry never shows the PIN; it is removed by a wipe (Forgot PIN, 10 wrong PINs)', async () => {
+  const { L, store } = load();
+  await withVault(L, '482916');
+  L.lockBioWrite(await L.lockBioSeal(prfOf(7), '482916', new Uint8Array([5]), prfOf(1)));
+  assert.ok(L.lockBioRead());
+  const all = store.all();
+  assert.ok(all.includes('moneyLockBio') || all.length > 100, 'the storage really holds the vault and the entry');
+  assert.ok(!all.includes('482916') && !all.includes(Buffer.from('482916').toString('base64')), 'no PIN at rest');
+  L.lockWipe();
+  assert.equal(L.lockBioRead(), null);
+  L.lockBioWrite({ v: 1, cred: 'x' });
+  assert.equal(L.lockBioRead(), null, 'an incomplete entry is ignored');
+});
