@@ -12,6 +12,8 @@ var rekeyed = new WeakMap();   // old key → new key after a PIN change, for wr
 var pinEntry = '';
 var pinFlow = null;            // { mode, kind, first, url, token }
 var pinBusy = false, pinWaitTimer = null;
+var bioAsked = false;          // Face ID was already asked for on this lock screen (it asks once by itself)
+var BIO_APP = 'Money Tracker'; // the passkey's name in the device's Passwords
 
 function isUnlocked() { return !!unlockKey; }
 
@@ -78,7 +80,9 @@ var PIN_TEXT = {
   new2:     ['Confirm your PIN', 'Enter the same 6 digits again.'],
   old:      ['Enter your current PIN', ''],
   change1:  ['Choose a new PIN', ''],
-  change2:  ['Confirm your new PIN', 'Enter the same 6 digits again.']
+  change2:  ['Confirm your new PIN', 'Enter the same 6 digits again.'],
+  bio:      ['Enter your PIN to turn on Face ID', 'Then Face ID can unlock Money Tracker on this device. Your PIN keeps working too.'],
+  bio2:     ['Turn on Face ID', 'Tap Face ID below and look at your device.']
 };
 function showPinScreen(flow) {
   pinFlow = flow; pinEntry = ''; pinBusy = false;
@@ -88,12 +92,18 @@ function showPinScreen(flow) {
   document.getElementById('lock-title').textContent = t[0];
   document.getElementById('lock-sub').textContent = sub;
   document.getElementById('pin-forgot').style.display = flow.mode === 'unlock' ? '' : 'none';
-  document.getElementById('pin-cancel').style.display = flow.kind === 'change' ? '' : 'none';
+  document.getElementById('pin-cancel').style.display = flow.kind === 'change' || flow.kind === 'bio' ? '' : 'none';
+  var padOn = flow.mode !== 'bio2';             // bio2: only the Face ID button (a tap is needed to start Face ID)
+  document.getElementById('pin-pad').style.display = padOn ? '' : 'none';
+  document.getElementById('pin-dots').style.display = padOn ? '' : 'none';
+  document.getElementById('pin-bio').style.display = flow.mode === 'bio2' || (flow.mode === 'unlock' && lockBioRead()) ? '' : 'none';
   setPinMsg(flow.msg || '', flow.msgBad);
   hide('setup-screen');
   show('lock-screen');
   drawDots();
   if (flow.mode === 'unlock' || flow.mode === 'old') showWait();
+  // Face ID is on: ask once by itself when the lock screen appears (if the browser wants a tap first, the button stays)
+  if (flow.mode === 'unlock' && lockBioRead() && !bioAsked && !pinWaitTimer) { bioAsked = true; setTimeout(function(){ if (pinFlow === flow) bioUnlock(); }, 250); }
 }
 function hidePinScreen() {
   hide('lock-screen');
@@ -132,15 +142,15 @@ function pinKeydown(e) {
   else if (e.key === 'Backspace') { e.preventDefault(); pinBack(); }
   else if (e.key === 'Escape') {
     e.preventDefault();
-    if (pinFlow.kind === 'change') cancelPinFlow(); else if (!pinBusy) { pinEntry = ''; drawDots(); }
+    if (pinFlow.kind === 'change' || pinFlow.kind === 'bio') cancelPinFlow(); else if (!pinBusy) { pinEntry = ''; drawDots(); }
   }
 }
-function cancelPinFlow() { if (pinFlow && pinFlow.kind === 'change' && !pinBusy) hidePinScreen(); }
+function cancelPinFlow() { if (pinFlow && (pinFlow.kind === 'change' || pinFlow.kind === 'bio') && !pinBusy) hidePinScreen(); }
 
 function submitPin() {
   if (!pinFlow || pinEntry.length !== LOCK_PIN_LEN) return;
   var pin = pinEntry, f = pinFlow;
-  if (f.mode === 'unlock' || f.mode === 'old') return checkPin(pin, f);
+  if (f.mode === 'unlock' || f.mode === 'old' || f.mode === 'bio') return checkPin(pin, f);
   if (f.mode === 'new1' || f.mode === 'change1') {
     showPinScreen(Object.assign({}, f, { mode: f.mode === 'new1' ? 'new2' : 'change2', first: pin }));
     return;
@@ -177,6 +187,7 @@ function checkPin(pin, f) {
     pinBusy = false; pinEntry = ''; drawDots(); setPadEnabled(true);
     if (r.ok) {
       if (f.mode === 'old') { showPinScreen({ mode: 'change1', kind: 'change' }); return; }
+      if (f.mode === 'bio') { showPinScreen({ mode: 'bio2', kind: 'bio', pin: pin }); return; }   // the PIN is right
       finishUnlock(r.key, r.secret);
       return;
     }
@@ -245,6 +256,7 @@ function finishUnlock(key, secret, queue, cache) {
 // ════════════════════════════════════════════
 function lockNow() {
   if (!isUnlocked()) return;
+  bioAsked = false;
   dropUnlocked();
   showPinScreen({ mode: 'unlock' });
 }
@@ -310,6 +322,7 @@ function finishChangePin(pin) {
     if (unlockKey !== oldKey) return;    // locked meanwhile: the unlock screen stays; the new PIN opens it
     unlockKey = newKey;
     hidePinScreen();
+    if (lockBioRead()) { lockBioRemove(); toast('PIN changed. Face ID was turned off: turn it on again in Settings → Security.', 6000); return; }
     toast('PIN changed');
   }).catch(function() {
     if (unlockKey !== oldKey) return;
@@ -336,4 +349,85 @@ function wipedToSetup(note) {
   if (isUnlocked()) dropUnlocked();
   lockedQueue = [];
   showSetup(note);
+}
+
+// ════════════════════════════════════════════
+//  FACE ID (js/bio.js + lockBioSeal in js/lock.js)
+// ════════════════════════════════════════════
+function bioButton() {
+  if (!pinFlow || pinBusy) return;
+  if (pinFlow.mode === 'bio2') bioEnable(pinFlow);
+  else if (pinFlow.mode === 'unlock') bioUnlock();
+}
+// Face ID → the PIN → the same check as typing it (wrong-PIN rules and the vault are unchanged)
+function bioUnlock() {
+  var e = lockBioRead(), f = pinFlow;
+  if (!e || !f || f.mode !== 'unlock' || pinBusy || pinWaitTimer) return;
+  setPinMsg('Waiting for Face ID…');
+  bioSecret(lockUnb64(e.cred), lockUnb64(e.salt)).then(function(secret) {
+    return lockBioOpen(secret, e).then(function(pin) {
+      if (pinFlow !== f) return;
+      setPinMsg('');
+      checkPin(pin, f);
+    }, function() {
+      lockBioRemove();
+      if (pinFlow !== f) return;
+      document.getElementById('pin-bio').style.display = 'none';
+      setPinMsg('Face ID needs to be turned on again (Settings → Security). Use your PIN.', true);
+    });
+  }).catch(function(err) {
+    if (pinFlow !== f) return;
+    setPinMsg(err && err.message === 'noprf' ? "Face ID can't unlock the app on this device. Use your PIN." : 'Use your PIN, or tap Face ID to try again.');
+  });
+}
+// Settings → Security → Turn on Face ID: check the PIN first (it is what Face ID will unlock)
+function startBioSetup() {
+  if (!isUnlocked()) return;
+  bioSupported().then(function(ok) {
+    if (!ok) { toast("Face ID isn't available here: it needs an iPhone or iPad with Face ID (iOS 18.4 or newer).", 6000); return; }
+    closeModal('settings-modal');
+    showPinScreen({ mode: 'bio', kind: 'bio' });
+  });
+}
+function bioEnable(f) {
+  var salt = lockRandom(32), pin = f.pin;
+  pinBusy = true; setPinMsg('Waiting for Face ID…');
+  bioRegister(BIO_APP, salt).then(function(r) {
+    return (r.secret ? Promise.resolve(r.secret) : bioSecret(r.cred, salt)).then(function(secret) {
+      return lockBioSeal(secret, pin, r.cred, salt);
+    });
+  }).then(function(entry) {
+    f.pin = null;
+    if (!isUnlocked() || pinFlow !== f) return;
+    lockBioWrite(entry);
+    hidePinScreen();
+    toast('Face ID is on: it unlocks Money Tracker on this device');
+  }).catch(function(err) {
+    pinBusy = false;
+    if (pinFlow !== f) return;
+    setPinMsg(err && err.message === 'noprf'
+      ? "This device can't use Face ID for the app (it needs iOS or iPadOS 18.4 or newer). Your PIN still works."
+      : "Face ID wasn't turned on. Tap Face ID to try again, or Cancel.", true);
+  });
+}
+function stopBio() {
+  if (!confirm('Turn off Face ID for Money Tracker on this device?\n\nYou then unlock with your PIN only. The passkey stays in your device\'s Passwords; you can delete it there.')) return;
+  lockBioRemove();
+  renderBioSetting();
+  toast('Face ID is off');
+}
+function renderBioSetting() {
+  var st = document.getElementById('bio-status'), btn = document.getElementById('bio-btn');
+  if (!st || !btn) return;
+  if (lockBioRead()) {
+    st.textContent = 'Face ID is on: it unlocks the app on this device. Your PIN works too.';
+    btn.textContent = 'Turn off Face ID'; btn.onclick = stopBio; btn.style.display = '';
+    return;
+  }
+  st.textContent = 'Unlock with Face ID instead of typing your PIN (iPhone or iPad with iOS 18.4 or newer).';
+  btn.textContent = '🙂 Turn on Face ID'; btn.onclick = startBioSetup; btn.style.display = '';
+  bioSupported().then(function(ok) {
+    if (ok) return;
+    st.textContent = "Face ID isn't available on this device or browser."; btn.style.display = 'none';
+  });
 }

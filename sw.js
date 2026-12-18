@@ -2,9 +2,9 @@
 // The page itself is fetched fresh when online (so updates show up right away)
 // and served from the cache when offline. Calls to Apps Script are never cached.
 // The Wealth Planner shares this github.io address and its cache storage, so only touch caches named "money-tracker-…".
-var CACHE = 'money-tracker-v14';
+var CACHE = 'money-tracker-v15';
 var SHELL = ['./', './index.html', './manifest.json', './css/app.css',
-  './js/lock.js', './js/core.js', './js/lockscreen.js', './js/dashboard.js', './js/transactions.js', './js/accounts.js',
+  './js/lock.js', './js/bio.js', './js/core.js', './js/lockscreen.js', './js/dashboard.js', './js/transactions.js', './js/accounts.js',
   './js/settings.js', './js/projects.js', './js/receivables.js', './js/installments.js', './js/budgets.js',
   './js/reports.js', './js/suggest.js',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',

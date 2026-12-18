@@ -17,6 +17,7 @@ var LOCK_PIN_LEN = 6;
 var LOCK_MAX_FAILS = 10;         // wrong PINs in a row before this device's data is wiped
 var LOCK_FREE_FAILS = 4;         // tries without a wait; the 5th wrong PIN starts the delay
 var LOCK_AFTER_MS = 5 * 60 * 1000;   // auto-lock after this long in the background
+var LOCK_BIO_KEY = 'moneyLockBio_v1';  // Face ID: { v, cred, salt, iv, ct }; ct = the PIN, encrypted (see lockBioSeal)
 
 function lockSupported() {
   return !!(typeof crypto !== 'undefined' && crypto && crypto.subtle && crypto.getRandomValues &&
@@ -123,7 +124,7 @@ function lockTriesLeft(vault) { return LOCK_MAX_FAILS - ((vault && vault.fails) 
 // Remove everything the PIN protects from this device. The URL, theme and other settings stay;
 // the data in Google Sheets is never touched.
 function lockWipe() {
-  [LOCK_KEY, LOCK_TOKEN_PLAIN].concat(LOCK_DATA_KEYS).forEach(function(k) {
+  [LOCK_KEY, LOCK_TOKEN_PLAIN, LOCK_BIO_KEY].concat(LOCK_DATA_KEYS).forEach(function(k) {
     try { localStorage.removeItem(k); } catch (e) {}
   });
 }
@@ -223,3 +224,37 @@ function lockQueuedCount() {
     return Array.isArray(q) ? q.length : 0;
   } catch (e) { return 0; }
 }
+
+// ── Face ID (js/bio.js) ──
+// The PIN is encrypted with a key made from a passkey's PRF secret, which the device only hands out after Face ID.
+// Unlocking with Face ID decrypts the PIN and then opens the vault exactly as typing it would (lockTryPin), so the
+// vault, its key and the wrong-PIN rules don't change. Change PIN removes this entry (it holds the old PIN).
+// PRF secret (32 bytes) → AES-GCM key, through HKDF with this entry's name as the label. Non-extractable.
+function lockBioKey(prf) {
+  return crypto.subtle.importKey('raw', prf, 'HKDF', false, ['deriveKey']).then(function(base) {
+    return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: new TextEncoder().encode(LOCK_BIO_KEY) },
+      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  });
+}
+// The entry to store: the PIN encrypted under the PRF secret, with the passkey id and the PRF salt to ask for it again.
+function lockBioSeal(prf, pin, cred, salt) {
+  if (!lockValidPin(pin)) return Promise.reject(new Error('PIN must be ' + LOCK_PIN_LEN + ' digits'));
+  return lockBioKey(prf).then(function(k) { return lockEncrypt(k, { pin: pin }); }).then(function(box) {
+    return { v: 1, cred: lockB64(cred), salt: lockB64(salt), iv: box.iv, ct: box.ct };
+  });
+}
+// PRF secret + entry → the PIN. Rejects if the secret is not the one the entry was made with.
+function lockBioOpen(prf, entry) {
+  return lockBioKey(prf).then(function(k) { return lockDecrypt(k, entry); }).then(function(o) {
+    if (!o || !lockValidPin(o.pin)) throw new Error('bad entry');
+    return o.pin;
+  });
+}
+function lockBioRead() {
+  try {
+    var e = JSON.parse(localStorage.getItem(LOCK_BIO_KEY) || 'null');
+    return (e && e.v === 1 && e.cred && e.salt && e.iv && e.ct) ? e : null;
+  } catch (e) { return null; }
+}
+function lockBioWrite(entry) { localStorage.setItem(LOCK_BIO_KEY, JSON.stringify(entry)); }
+function lockBioRemove() { try { localStorage.removeItem(LOCK_BIO_KEY); } catch (e) {} }
