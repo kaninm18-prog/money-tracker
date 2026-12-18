@@ -32,7 +32,7 @@ Writes made offline are queued and replayed (`QUEUEABLE` in `js/core.js`); adds 
   - `npm test` — back-end tests: the real `src/*.gs` against a fake Google Sheet (`tests/harness.js`). No network, no real data.
   - `npm run lint` — ESLint, bug-focused. Errors fail CI; warnings don't.
   - `npm run check` — both. **Run it before every commit.**
-  - `npm run check:browser` — the PIN lock in real Chromium (needs a pre-installed Playwright; not in CI). Backend answered by the fake sheet via `page.route`.
+  - `npm run check:browser` — the browser checks (`tests/browser/`): PIN lock, account groups, projects in real Chromium (needs Playwright). Backend answered by the fake sheet via `page.route`. CI runs them on every push and PR (job `browser`).
 - Style: match the surrounding code — `var`, `function(){}` callbacks, small helpers, short comments that explain *why*. Keep the front end working on older phones (no syntax newer than what's already used).
 - New back-end action: add a `case` in `route()` (`src/02_api.gs`) + the function in the right feature file + a test. The front end should handle `Unknown action` (old backend) with a toast telling the user to redeploy.
 - New sheet column: append at the end and add the header with `ensureHeaders(sh, col, [...])` so existing sheets keep working. Never reorder or remove columns.
@@ -43,7 +43,7 @@ Writes made offline are queued and replayed (`QUEUEABLE` in `js/core.js`); adds 
 
 - Front end: push to `main` → GitHub Pages.
 - Back end: push to `main` → `.github/workflows/deploy-backend.yml` runs lint + tests, backs up the live Apps Script code (artifact, 90 days), uploads `src/*.gs` with clasp and updates the **existing** deployment (URL never changes).
-- `.github/workflows/checks.yml` runs lint + tests on every push and pull request.
+- `.github/workflows/checks.yml` runs lint + tests, and the browser checks (with Playwright 1.63.0), on every push and pull request.
 - **Never edit code in the Apps Script editor** — the next deploy overwrites it. The repo is the only source.
 
 ## Rules for agents
