@@ -346,11 +346,11 @@ New full-screen **📊 Portfolio** (Accounts → investments section), new `js/p
 
 ## Features Deferred (from logic doc)
 
-These were reviewed and confirmed non-conflicting — ready to implement in a future session:
+These were reviewed and confirmed non-conflicting. Status as of 2026-12-18:
 
-- **#5 Split Expenses** — pay full bill, record only your share, track who owes the rest
-- **#6 Foreign Currency** — log in JPY/USD with FX rate, store THB equivalent
-- **Home balance modes not yet implemented:** Savings Balance, Investment Portfolio Value, Bonus Reserve Remaining (require additional data not yet tracked)
+- **#5 Split Expenses** — pay full bill, record only your share, track who owes the rest. *Not built.* (A receivable can record what someone owes you, but the expense itself isn't split.)
+- ~~**#6 Foreign Currency**~~ — *done* (Sessions 16–17): accounts have a currency and rate; foreign spending stores `OrigAmount` + `Currency` with the THB amount.
+- **Home balance modes:** Savings Balance and Bonus Reserve Remaining are *not built* (they need data not yet tracked). ~~Investment Portfolio Value~~ moved to the Wealth Planner in Stage 4: investments show here as linked accounts.
 
 ---
 
