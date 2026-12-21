@@ -78,6 +78,8 @@ function route(p) {
       case "updateRecurring":        return updateRecurring(p);
       case "deleteRecurring":        return deleteRecurring(p);
       case "checkRecurring":         return checkRecurring();
+      case "fillRecurring":          return fillRecurring(p);
+      case "skipRecurring":          return skipRecurring(p);
       case "getTrends":              return getTrends(p);
       case "searchTransactions":     return searchTransactions(p);
       case "backupNow":              return jsonResponse({ ok: true, name: backupNow(), last: todayStr() });

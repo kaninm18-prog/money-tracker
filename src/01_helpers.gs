@@ -64,7 +64,7 @@ function getSheet(name) {
         sh.hideSheet();
         break;
       case SHEET.RECURRING:
-        sh.appendRow(["Description","Amount","Category","Account","DayOfMonth","StartDate","Status","LastGenerated","ProjectId","Frequency","MonthOfYear"]);
+        sh.appendRow(["Description","Amount","Category","Account","DayOfMonth","StartDate","Status","LastGenerated","ProjectId","Frequency","MonthOfYear","AskAmount"]);
         sh.getRange(2, 6, 998, 1).setNumberFormat("@");   // StartDate stays plain text
         sh.getRange(2, 8, 998, 1).setNumberFormat("@");   // LastGenerated stays plain text
         break;

@@ -172,7 +172,7 @@ function renderRecurring() {
     var sub = (r.frequency === 'yearly' ? 'Yearly · ' + r.dayOfMonth + ' ' + SHORT_MON[(r.monthOfYear||1)-1] : 'Monthly · day ' + r.dayOfMonth) + ' · ' + recEsc(r.account) + ' · ' + recEsc(r.category) + (r.status !== 'active' ? ' · Paused' : '');
     return '<div class="rec-row' + (r.status !== 'active' ? ' rec-paused' : '') + '" onclick="openRecurring(' + r.rowIndex + ')">'
       + '<div class="rec-main"><div class="rec-name">' + recEsc(r.description) + '</div><div class="rec-sub">' + sub + '</div></div>'
-      + '<div class="rec-amt">' + fmtMoney(r.amount) + '</div></div>';
+      + '<div class="rec-amt">' + (r.askAmount ? '<span class="rec-ask">Ask each time</span>' + (r.amount ? '<div class="rec-sub">last ' + fmtMoney(r.amount) + '</div>' : '') : fmtMoney(r.amount)) + '</div></div>';
   }).join('');
 }
 function openRecurring(rowIndex) {
@@ -181,7 +181,9 @@ function openRecurring(rowIndex) {
   editingRecurringKey = r ? r.description : '';
   document.getElementById('rec-title').textContent = r ? 'Edit recurring expense' : 'Add recurring expense';
   document.getElementById('rec-desc').value = r ? r.description : '';
-  document.getElementById('rec-amount').value = r ? r.amount : '';
+  document.getElementById('rec-amount').value = r && r.amount ? r.amount : '';
+  document.getElementById('rec-ask').checked = !!(r && r.askAmount);
+  recAskChange();
   document.getElementById('rec-day').value = r ? r.dayOfMonth : '';
   document.getElementById('rec-cat').innerHTML = expCategories.map(function(c){ return '<option>' + recEsc(c.name) + '</option>'; }).join('');
   document.getElementById('rec-acct').innerHTML = accounts.map(function(a){ return '<option>' + recEsc(a.name) + '</option>'; }).join('');
@@ -195,17 +197,23 @@ function openRecurring(rowIndex) {
   document.getElementById('rec-del-btn').style.display = r ? 'block' : 'none';
   openModal('rec-modal');
 }
+// "Amount changes each time": the amount becomes optional (only a hint); the dashboard asks on the due date
+function recAskChange() {
+  var ask = document.getElementById('rec-ask').checked;
+  document.getElementById('rec-amount-label').textContent = ask ? 'Usual amount (฿, optional)' : 'Amount (฿)';
+  document.getElementById('rec-ask-hint').style.display = ask ? '' : 'none';
+}
 function recFreqChange() {
   document.getElementById('rec-month-group').style.display = document.getElementById('rec-freq').value === 'yearly' ? '' : 'none';
 }
 function saveRecurring() {
   var desc = document.getElementById('rec-desc').value.trim();
   var amt = parseFloat(document.getElementById('rec-amount').value);
-  var day = parseInt(document.getElementById('rec-day').value);
+  var day = parseInt(document.getElementById('rec-day').value), ask = document.getElementById('rec-ask').checked;
   if (!desc) { toast('Enter a description'); return; }
-  if (!amt || amt <= 0) { toast('Enter a valid amount'); return; }
+  if (!ask && (!amt || amt <= 0)) { toast('Enter a valid amount'); return; }
   if (!day || day < 1 || day > 31) { toast('Day must be 1-31'); return; }
-  var payload = { description:desc, amount:amt, dayOfMonth:day,
+  var payload = { description:desc, amount:amt > 0 ? amt : 0, askAmount:ask, dayOfMonth:day,
     category:document.getElementById('rec-cat').value, account:document.getElementById('rec-acct').value,
     startDate:document.getElementById('rec-start').value || todayStr(),
     status:document.getElementById('rec-active').checked ? 'active' : 'paused',

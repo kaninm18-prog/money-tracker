@@ -2,6 +2,9 @@
 
 One line per change the user would notice. Newest first.
 
+## 2026-12-21
+- Recurring expenses whose amount changes every month (like the electricity bill): in Settings → Recurring expenses, switch on **Amount changes each time**. Nothing is added by itself; on the due date the dashboard shows **🧾 Bills to enter** with an amount box: type the amount and tap **Add**, and it becomes the expense (with the category, account and note you set). **No bill this month** passes a month. Missed months wait their turn, oldest first. Upcoming Bills shows these with the last amount (~฿) as a guide. Needs the backend redeployed (it deploys from `main` automatically).
+
 ## 2026-12-18
 - **Face ID:** Settings → Security → **Turn on Face ID**, enter your PIN, then tap **Face ID**. From then on the lock screen asks for Face ID by itself (or tap **🙂 Face ID**); your PIN keeps working. It is as safe as the PIN: Face ID unlocks your PIN, which stays encrypted on this device and is never stored readable. Needs an iPhone or iPad with iOS / iPadOS 18.4 or newer; elsewhere the app says it can't and the PIN works as before. Changing the PIN turns Face ID off (turn it on again); "Forgot PIN?" removes it with everything else.
 - Behind the scenes: the browser checks now run on GitHub for every change, and the projects code is split into smaller files. No visible change.

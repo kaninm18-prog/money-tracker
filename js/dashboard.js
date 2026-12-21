@@ -208,6 +208,7 @@ function renderDashboard() {
     '<div class="empty"><div class="empty-icon">📭</div><p>No activity this month</p></div>';
   document.getElementById('recent-list').innerHTML = rhtml;
   renderTrend();
+  renderAskBills();
   renderSmart();
   var yrEl = document.getElementById('year-review-yr');
   if (yrEl) yrEl.textContent = viewYear;
@@ -225,13 +226,15 @@ function addDaysStr(str, n) { var d = new Date(str+'T00:00:00'); d.setDate(d.get
 function upcomingBills() {
   var today = todayStr(), limit = addDaysStr(today, 30), now = new Date(), items = [];
   recurringExpenses.forEach(function(r) {
-    if (r.status !== 'active' || !r.amount) return;
+    if (r.status !== 'active' || (!r.amount && !r.askAmount)) return;
     for (var k = 0; k < 14; k++) {
       var cm = new Date(now.getFullYear(), now.getMonth() + k, 1);
       if (r.frequency === 'yearly' && cm.getMonth() + 1 !== (r.monthOfYear || 1)) continue;
       var c = ymdClamp(now.getFullYear(), now.getMonth() + 1 + k, r.dayOfMonth);
       if (c < today || (r.startDate && c < r.startDate) || (r.lastGenerated && c <= r.lastGenerated)) continue;
-      if (c <= limit) items.push({ date:c, name:r.description, sub:(r.frequency === 'yearly' ? 'Yearly' : 'Monthly')+' · '+(r.account||''), amount:r.amount });
+      if (r.askAmount && (r.pending || []).indexOf(c) >= 0) continue;       // already on the "Bills to enter" card
+      if (c <= limit) items.push({ date:c, name:r.description, sub:(r.frequency === 'yearly' ? 'Yearly' : 'Monthly')+' · '+(r.account||'') + (r.askAmount ? ' · amount varies' : ''),
+        amount:r.amount, est:!!r.askAmount });
       break;
     }
   });
@@ -269,8 +272,53 @@ function renderUpcoming() {
     return '<div class="up-row'+(x.late ? ' late' : '')+'"'+(x.card ? ' onclick="showPage(\'accounts\')" style="cursor:pointer"' : '')+'>' +
       '<div class="up-date"><div class="d">'+d.getDate()+'</div><div class="m">'+SHORT_MON[d.getMonth()]+'</div></div>' +
       '<div style="min-width:0"><div class="up-name">'+recEsc(x.name)+'</div><div class="up-sub">'+recEsc(x.sub)+' · '+when+'</div></div>' +
-      '<div class="up-amt">'+fmtMoney(x.amount)+'</div></div>';
+      '<div class="up-amt">'+(x.est ? (x.amount ? '~' + fmtMoney(x.amount) : '—') : fmtMoney(x.amount))+'</div></div>';
   }).join('') + (items.length > shown.length ? '<div class="up-more">+'+(items.length - shown.length)+' more</div>' : '');
+}
+
+// ════════════════════════════════════════════
+//  BILLS TO ENTER (dashboard) — recurring expenses whose amount changes each time (AskAmount): on the due date
+//  the backend lists them in `pending`; the amount typed here becomes the expense (fillRecurring).
+// ════════════════════════════════════════════
+function renderAskBills() {
+  var card = document.getElementById('ask-card');
+  if (!card) return;
+  var due = recurringExpenses.filter(function(r){ return r.askAmount && r.pending && r.pending.length; });
+  card.style.display = due.length ? '' : 'none';
+  document.getElementById('ask-list').innerHTML = due.map(function(r) {
+    var date = r.pending[0], more = r.pending.length - 1, d = new Date(date + 'T00:00:00');
+    return '<div class="ask-row" data-row="' + r.rowIndex + '">' +
+      '<div class="ask-head"><div class="ask-name">' + recEsc(r.description) + '</div>' +
+      '<div class="ask-sub">Due ' + d.getDate() + ' ' + SHORT_MON[d.getMonth()] + ' ' + d.getFullYear() + ' · ' + recEsc(r.category) + ' · ' + recEsc(r.account) +
+      (more ? ' · ' + more + ' more ' + (more === 1 ? 'month' : 'months') + ' waiting' : '') + '</div></div>' +
+      '<div class="ask-form"><div class="amount-wrap"><span class="amount-prefix">฿</span>' +
+      '<input type="number" class="form-control ask-amount" id="ask-amt-' + r.rowIndex + '" step="0.01" inputmode="decimal" placeholder="' + (r.amount ? 'last ' + r.amount : 'Amount') + '"></div>' +
+      '<button class="btn btn-primary btn-sm ask-add" onclick="fillAskBill(' + r.rowIndex + ')">Add</button></div>' +
+      '<button class="nudge-btn ghost ask-skip" onclick="skipAskBill(' + r.rowIndex + ')">No bill this month</button></div>';
+  }).join('');
+}
+function askBill(rowIndex) { return recurringExpenses.filter(function(x){ return x.rowIndex === rowIndex && x.askAmount && x.pending && x.pending.length; })[0]; }
+function askResult(res, okMsg) {
+  if (res && res.ok) { toast(okMsg); loadAll(); return; }
+  if (res && /Unknown action/.test(res.error || '')) { toast('Update the backend first: it deploys from main automatically'); return; }
+  if (res && res.stale) { toast('That recurring expense was changed on another device'); loadAll(); return; }
+  toast('Error: ' + ((res && res.error) || '?'), 5000);
+}
+function fillAskBill(rowIndex) {
+  var r = askBill(rowIndex); if (!r) return;
+  var input = document.getElementById('ask-amt-' + rowIndex), amt = parseFloat(input.value);
+  if (!(amt > 0)) { toast('Enter the amount'); input.focus(); return; }
+  var btn = input.closest('.ask-row').querySelector('.ask-add'); btn.disabled = true; btn.textContent = 'Adding…';
+  api({ action: 'fillRecurring', key: r.description, rowIndex: r.rowIndex, dueDate: r.pending[0], amount: amt, id: newClientId('E') })
+    .then(function(res) { btn.disabled = false; btn.textContent = 'Add'; askResult(res, 'Added ' + fmtMoney(amt) + ' · ' + r.description); })
+    .catch(function() { btn.disabled = false; btn.textContent = 'Add'; toast('Adding a bill needs a connection'); });
+}
+function skipAskBill(rowIndex) {
+  var r = askBill(rowIndex); if (!r) return;
+  if (!confirm('No ' + r.description + ' bill for ' + fmtDateY(r.pending[0]) + '?\n\nNothing is added for this date.')) return;
+  api({ action: 'skipRecurring', key: r.description, rowIndex: r.rowIndex, dueDate: r.pending[0] })
+    .then(function(res) { askResult(res, 'Skipped ' + r.description + ' for ' + fmtDateY(r.pending[0])); })
+    .catch(function() { toast('Needs a connection'); });
 }
 
 // ════════════════════════════════════════════
