@@ -123,6 +123,11 @@
         </div>
       </div>
 
+      <div class="card" id="ask-card" style="display:none">
+        <div class="card-title">🧾 Bills to enter</div>
+        <div id="ask-list"></div>
+      </div>
+
       <div class="card" id="nudge-card" style="display:none">
         <div class="card-title">Heads up</div>
         <div id="nudge-list"></div>
@@ -659,11 +664,14 @@
     <div class="form-group"><label class="form-label">Description</label>
       <input type="text" class="form-control" id="rec-desc" placeholder="e.g. Netflix"></div>
     <div style="display:flex;gap:10px">
-      <div class="form-group" style="flex:1"><label class="form-label">Amount (฿)</label>
+      <div class="form-group" style="flex:1"><label class="form-label" id="rec-amount-label">Amount (฿)</label>
         <input type="number" class="form-control" id="rec-amount" step="0.01" inputmode="decimal"></div>
       <div class="form-group" style="flex:1"><label class="form-label">Day of month</label>
         <input type="number" class="form-control" id="rec-day" min="1" max="31" inputmode="numeric"></div>
     </div>
+    <div class="form-group"><span class="toggle-label">Amount changes each time (ask me on the day)</span>
+      <label class="toggle"><input type="checkbox" id="rec-ask" onchange="recAskChange()"><span class="toggle-slider"></span></label>
+      <div class="balance-mode-desc" id="rec-ask-hint" style="display:none;margin-top:6px">Nothing is added by itself. On the due date the dashboard asks for this month's amount, then adds the expense.</div></div>
     <div style="display:flex;gap:10px">
       <div class="form-group" style="flex:1"><label class="form-label">Repeats</label>
         <select class="form-control" id="rec-freq" onchange="recFreqChange()"><option value="monthly">Every month</option><option value="yearly">Every year</option></select></div>
