@@ -2,6 +2,10 @@
 
 One line per change the user would notice. Newest first.
 
+## 2026-12-22
+- Tap a category (on the dashboard, or in the year review) to see everything spent in it: this month against your usual month (average of up to the last 12 months), the last 12 months as bars, the total per month, and every expense across all months, newest first (tap one to edit it). Project expenses are listed and marked but, like on the dashboard, not counted in the numbers. Needs the backend redeployed (it deploys from `main` automatically).
+- Fix: on a laptop, the Spending Trend card could flicker non-stop when the mouse rested on a bar (a month's line wrapped, which moved the chart out from under the mouse and back). Its lines now stay one line each.
+
 ## 2026-12-21
 - Recurring expenses whose amount changes every month (like the electricity bill): in Settings → Recurring expenses, switch on **Amount changes each time**. Nothing is added by itself; on the due date the dashboard shows **🧾 Bills to enter** with an amount box: type the amount and tap **Add**, and it becomes the expense (with the category, account and note you set). **No bill this month** passes a month. Missed months wait their turn, oldest first. Upcoming Bills shows these with the last amount (~฿) as a guide. Needs the backend redeployed (it deploys from `main` automatically).
 

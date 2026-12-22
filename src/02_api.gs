@@ -49,6 +49,7 @@ function route(p) {
       case "deleteIncomeCategory":   return deleteIncomeCategory(p);
       case "getProjects":            return getProjects();
       case "getProjectDetail":       return getProjectDetail(p);
+      case "getCategoryDetail":      return getCategoryDetail(p);
       case "addProject":             return addProject(p);
       case "updateProject":          return updateProject(p);
       case "setProjectStatus":       return setProjectStatus(p);

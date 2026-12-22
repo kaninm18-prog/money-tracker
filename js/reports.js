@@ -53,7 +53,7 @@ function renderAnnualSummaryContent(res) {
   }).join('');
   var catHtml = catBreakdown.slice(0,8).map(function(c){
     var pct = totalExp > 0 ? Math.round((c.amount||0)/totalExp*100) : 0;
-    return '<div class="annual-cat-row"><div class="annual-cat-icon">'+catIcon(c.category)+'</div><div class="annual-cat-name">'+escQ(c.category||'Other')+'</div><div class="annual-cat-pct">'+pct+'%</div><div class="annual-cat-amt">'+fmtMoney(c.amount||0)+'</div></div>';
+    return '<div class="annual-cat-row" style="cursor:pointer" onclick="openCategoryDetail(\''+escQ(c.category||'Other')+'\')"><div class="annual-cat-icon">'+catIcon(c.category)+'</div><div class="annual-cat-name">'+escQ(c.category||'Other')+'</div><div class="annual-cat-pct">'+pct+'%</div><div class="annual-cat-amt">'+fmtMoney(c.amount||0)+'</div></div>';
   }).join('');
   var srColor = savingsRate >= 20 ? 'var(--income-color)' : savingsRate >= 0 ? 'var(--transfer-color)' : 'var(--expense-color)';
   var html = '<div class="savings-rate-hero"><div class="savings-rate-pct">'+savingsRate+'%</div><div class="savings-rate-label">Savings Rate</div></div>' +
@@ -101,4 +101,67 @@ function exportYear() {
     XLSX.writeFile(wb, fname);
     toast('Exported: '+fname);
   }).catch(function(){ toast('Export failed'); });
+}
+
+// ════════════════════════════════════════════
+//  CATEGORY DETAIL — tap a category (dashboard, year review): every expense in it across all months, the total
+//  per month, and this month against the usual month (backend getCategoryDetail). Project expenses are listed,
+//  marked, but kept out of the numbers, as on the dashboard.
+// ════════════════════════════════════════════
+var categoryDetail = null;        // last getCategoryDetail answer (cleared on lock, like the other data)
+function openCategoryDetail(name) {
+  categoryDetail = null;
+  closeAnnualSummary();               // opened from the year review: it sits above the modals
+  document.getElementById('cd-title').textContent = catIcon(name) + ' ' + name;
+  document.getElementById('cd-body').innerHTML = '<div class="loading-wrap"><div class="spinner"></div></div>';
+  openModal('category-detail-modal');
+  api({ action: 'getCategoryDetail', name: name }).then(function(res) {
+    if (!res || !res.ok) {
+      document.getElementById('cd-body').innerHTML = '';
+      toast(res && /Unknown action/.test(res.error || '') ? 'Redeploy Apps Script to see category details' : 'Error: ' + ((res && res.error) || '?'));
+      return;
+    }
+    categoryDetail = res;
+    renderCategoryDetail();
+  }).catch(function() { document.getElementById('cd-body').innerHTML = ''; toast('Category details need a connection'); });
+}
+function cdMonthName(ym) { return MONTH_NAMES[parseInt(ym.substring(5, 7), 10) - 1] + ' ' + ym.substring(0, 4); }
+function renderCategoryDetail() {
+  var d = categoryDetail, el = document.getElementById('cd-body');
+  if (!d || !el) return;
+  if (!d.expenses.length) { el.innerHTML = '<div class="empty"><div class="empty-icon">📭</div><p>Nothing spent in this category yet.</p></div>'; return; }
+  // this month against the usual month
+  var diff = d.thisMonth - d.average, pct = d.average > 0 ? Math.round(diff / d.average * 100) : 0;
+  var cmp = !d.averageMonths ? 'First month with this category'
+    : Math.abs(diff) < 0.5 ? 'Same as the usual month'
+    : (diff > 0 ? '▲ ' : '▼ ') + fmtMoney(Math.abs(diff)) + (d.average > 0 ? ' (' + (diff > 0 ? '+' : '−') + Math.abs(pct) + '%)' : '') + (diff > 0 ? ' more' : ' less') + ' than usual';
+  var html = '<div class="cd-sum">' +
+    '<div class="cd-stat"><div class="l">This month</div><div class="v">' + fmtMoney(d.thisMonth) + '</div></div>' +
+    '<div class="cd-stat"><div class="l">Usual month</div><div class="v">' + (d.averageMonths ? fmtMoney(d.average) : '—') + '</div>' +
+      '<div class="s">' + (d.averageMonths ? 'average of ' + d.averageMonths + ' month' + (d.averageMonths === 1 ? '' : 's') : '') + '</div></div></div>' +
+    '<div class="cd-cmp ' + (diff > 0.5 && d.averageMonths ? 'up' : diff < -0.5 && d.averageMonths ? 'down' : '') + '">' + cmp + '</div>';
+  // the last 12 months as bars (oldest → newest), so the pattern shows at a glance
+  var byM = {}; d.months.forEach(function(m){ byM[m.month] = m.amount; });
+  var now = new Date(), bars = [], max = 0;
+  for (var k = 11; k >= 0; k--) {
+    var dt = new Date(now.getFullYear(), now.getMonth() - k, 1), ym = dt.getFullYear() + '-' + pad(dt.getMonth() + 1), v = byM[ym] || 0;
+    bars.push({ ym: ym, v: v, m: SHORT_MON[dt.getMonth()] }); if (v > max) max = v;
+  }
+  html += '<div class="card-title" style="margin-top:12px">Last 12 months</div><div class="cd-bars">' + bars.map(function(b) {
+    return '<div class="cd-bar" title="' + cdMonthName(b.ym) + ': ' + fmtMoney(b.v) + '"><div class="cd-bar-fill" style="height:' + (max ? Math.max(b.v ? 3 : 0, Math.round(b.v / max * 64)) : 0) + 'px;background:' + catColor(d.category, expCategories) + '"></div><div class="cd-bar-m">' + b.m.charAt(0) + '</div></div>';
+  }).join('') + '</div>';
+  html += '<div class="balance-mode-desc" style="margin-top:6px">' + d.count + ' expense' + (d.count === 1 ? '' : 's') + ' · ' + fmtMoney(d.total) + ' in total' +
+    (d.projectCount ? ' · plus ' + fmtMoney(d.projectTotal) + ' in projects (' + d.projectCount + '), not counted above' : '') + '</div>';
+  // every month with spending, then every expense (tap one to edit it)
+  html += '<div class="card-title" style="margin-top:12px">By month</div>' + d.months.map(function(m) {
+    return '<div class="pd-row"><span>' + cdMonthName(m.month) + '</span><span><b>' + fmtMoney(m.amount) + '</b></span></div>';
+  }).join('');
+  html += '<div class="card-title" style="margin-top:14px">Expenses</div>';
+  var cur = '';
+  d.expenses.forEach(function(t) {
+    var ym = t.date.substring(0, 7);
+    if (ym !== cur) { cur = ym; html += '<div class="txn-date-header"><span>' + cdMonthName(ym) + '</span></div>'; }
+    html += txnHtml(t).replace('onclick="openEditExpense(', 'onclick="closeModal(\'category-detail-modal\');openEditExpense(');
+  });
+  el.innerHTML = html;
 }

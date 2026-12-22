@@ -157,3 +157,42 @@ function searchTransactions(p) {
   return jsonResponse({ ok: true, transactions: out.slice(0, 200), total: out.length });
 }
 
+// ── Category detail ──────────────────────────────────────────
+// Everything spent in one expense category, across all months: every expense (newest first), the total per month
+// and how this month compares with the usual month. Like the dashboard's category breakdown, the month totals and
+// the average leave out project expenses (trips etc.); those are still listed, marked, with their own total.
+// The average is over the last (up to) 12 full months before this one, counting months with nothing spent, but not
+// months before the category was first used.
+function getCategoryDetail(p) {
+  var want = cleanName(p.name).toLowerCase();
+  if (!want) return jsonResponse({ ok: false, error: "Choose a category" });
+  ensureRowIds(SHEET.EXPENSES);
+  var rows = sheetToRows(getSheet(SHEET.EXPENSES), function(d, ri) {
+    return { type: "expense", rowIndex: ri, date: formatDate(d[0]), amount: toFloat(d[1]), category: cleanName(d[2]) || "Other",
+      note: d[3], account: d[4], isRecurring: toBool(d[5]), recurrencePeriod: d[6] || "", projectId: d[7] || "",
+      origAmount: toFloat(d[8]) || 0, currency: d[9] || "", id: String(d[10] || "") };
+  }).filter(function(e){ return e.date && e.category.toLowerCase() === want; });
+  rows.sort(function(a, b){ return a.date === b.date ? b.rowIndex - a.rowIndex : b.date.localeCompare(a.date); });
+  var byMonth = {}, total = 0, projects = 0, first = "";
+  rows.forEach(function(e) {
+    if (e.projectId) { projects += e.amount; return; }
+    var m = e.date.substring(0, 7);
+    byMonth[m] = (byMonth[m] || 0) + e.amount;
+    total += e.amount;
+    if (!first || m < first) first = m;
+  });
+  var thisMonth = todayStr().substring(0, 7), sum = 0, n = 0;
+  var y = parseInt(thisMonth.substring(0, 4)), m = parseInt(thisMonth.substring(5, 7));
+  for (var k = 0; k < 12; k++) {                         // the full months before this one, newest first
+    m--; if (m < 1) { m = 12; y--; }
+    var ym = y + "-" + pad2(m);
+    if (!first || ym < first) break;                     // never used, or not used yet that month
+    sum += byMonth[ym] || 0; n++;
+  }
+  var months = Object.keys(byMonth).sort().reverse().map(function(ym){ return { month: ym, amount: round2(byMonth[ym]) }; });
+  return jsonResponse({ ok: true, category: rows.length ? rows[0].category : cleanName(p.name),
+    total: round2(total), count: rows.filter(function(e){ return !e.projectId; }).length,
+    thisMonth: round2(byMonth[thisMonth] || 0), average: n ? round2(sum / n) : 0, averageMonths: n,
+    projectTotal: round2(projects), projectCount: rows.filter(function(e){ return e.projectId; }).length,
+    months: months, expenses: rows });
+}
