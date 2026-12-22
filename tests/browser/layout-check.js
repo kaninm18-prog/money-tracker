@@ -111,7 +111,17 @@ const svgScale = (page, sel) => page.$eval(sel + ' svg', s => s.getBoundingClien
     await page.evaluate(() => showPage('accounts'));
     await page.waitForSelector('#nw-chart svg');
     assert.ok(await svgScale(page, '#nw-chart') <= 1.31, 'the net-worth chart too (drawn again when its page shows)');
-    assert.ok((await box(page, '#page-accounts')).w <= 760);
+    // step 2: Transactions with the filters on the left; Accounts with the chart beside the list; Projects as cards
+    await page.evaluate(() => showPage('transactions'));
+    await page.waitForSelector('#transactions-list .txn-item');
+    const tabs = await box(page, '#page-transactions > .type-tabs'), search = await box(page, '#page-transactions > .search-wrap'), list = await box(page, '#transactions-list');
+    assert.ok(list.x > tabs.r && tabs.w <= 300 && search.y - tabs.b < 30, 'transactions: the filters together on the left, the list beside them');
+    await page.evaluate(() => showPage('accounts'));
+    const nwc = await box(page, '#nw-card'), accl = await box(page, '#accounts-page-list');
+    assert.ok(accl.x > nwc.r, 'accounts: the chart on the left, the accounts beside it');
+    await page.evaluate(() => { showPage('projects'); setProjectsTab('projects'); });
+    const pb = await box(page, '#proj-panel-projects > .btn');
+    assert.ok(pb.w < 400, 'projects: the + button is not a full-width bar');
     await page.evaluate(() => { showPage('dashboard'); openExpenseForm(); });
     await page.waitForTimeout(400);
     const m = await box(page, '#expense-modal .modal');
@@ -130,7 +140,7 @@ const svgScale = (page, sel) => page.$eval(sel + ' svg', s => s.getBoundingClien
     assert.deepEqual(errors, [], 'console errors');
     await ctx.close();
   }
-  console.log('✓ laptop (1280 px), light and dark: wider content, two dashboard columns, centred forms and year review, compact menu, charts at most 1.3×');
+  console.log('✓ laptop (1280 px), light and dark: wider content, two dashboard columns, centred forms and year review, compact menu, charts at most 1.3×; Transactions with filters on the left, Accounts with the chart beside the list, Projects as cards');
 
   {
     backend = makeBackend();
@@ -149,6 +159,13 @@ const svgScale = (page, sel) => page.$eval(sel + ' svg', s => s.getBoundingClien
     assert.ok(Math.abs(m.b - 844) <= 1 && m.w === 390, 'forms slide up from the bottom, full width');
     assert.equal(await page.isVisible('#expense-modal .modal-handle'), true);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390));
+    await page.evaluate(() => { closeModal('expense-modal'); showPage('transactions'); });
+    await page.waitForSelector('#transactions-list .txn-item');
+    const tabs = await box(page, '#page-transactions > .type-tabs'), list = await box(page, '#transactions-list');
+    assert.ok(list.y > tabs.b && Math.abs(list.x - tabs.x) <= 2, 'transactions: one column (filters above the list)');
+    await page.evaluate(() => showPage('accounts'));
+    const nwc = await box(page, '#nw-card'), accl = await box(page, '#accounts-page-list');
+    assert.ok(accl.y > nwc.b, 'accounts: one column');
     assert.deepEqual(errors, [], 'console errors');
     await ctx.close();
   }
