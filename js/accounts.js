@@ -29,7 +29,7 @@ function renderNetWorth() {
   if (!data || data.length < 2) { card.style.display = 'none'; return; }
   card.style.display = '';
   document.getElementById('nw-sub').textContent = 'last ' + data.length + ' months';
-  var W = 340, H = 130, padT = 10, padB = 18, padL = 2, padR = 2, n = data.length;
+  var W = chartWidth('nw-chart'), H = 130, padT = 10, padB = 18, padL = 2, padR = 2, n = data.length;
   var vals = data.map(function(m){ return m.netWorth; });
   var max = Math.max.apply(null, vals), min = Math.min.apply(null, vals);
   if (max === min) { max += 1; min -= 1; }

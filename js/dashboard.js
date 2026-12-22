@@ -358,7 +358,7 @@ function renderTrend() {
   if (!trends.length) { card.style.display = 'none'; return; }
   card.style.display = '';
   var sel = trendSelIdx();
-  var W = 340, H = 128, padT = 8, padB = 18, n = trends.length, gap = 6;
+  var W = chartWidth('trend-chart'), H = 128, padT = 8, padB = 18, n = trends.length, gap = 6;
   var bw = (W - gap * (n - 1)) / n;
   var max = Math.max.apply(null, trends.map(function(m){ return m.expense; }).concat([1]));
   var avgSel = sel >= 0 ? trendAvg(sel) : trendAvg(n);

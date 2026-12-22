@@ -3,6 +3,7 @@
 One line per change the user would notice. Newest first.
 
 ## 2026-12-22
+- Laptop layout, step 1: on a wide screen (900 px and up) the app uses the room. The content is up to 1120 px wide, the dashboard shows its cards in two columns, the account cards line up in rows, forms and the year review open as windows in the middle, and the menu is a compact bar at the bottom centre. Charts are drawn wider instead of stretched, so their text stays a normal size. On a phone nothing changes.
 - Tap a category (on the dashboard, or in the year review) to see everything spent in it: this month against your usual month (average of up to the last 12 months), the last 12 months as bars, the total per month, and every expense across all months, newest first (tap one to edit it). Project expenses are listed and marked but, like on the dashboard, not counted in the numbers. Needs the backend redeployed (it deploys from `main` automatically).
 - Fix: on a laptop, the Spending Trend card could flicker non-stop when the mouse rested on a bar (a month's line wrapped, which moved the chart out from under the mouse and back). Its lines now stay one line each.
 
