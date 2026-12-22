@@ -32,7 +32,7 @@ Writes made offline are queued and replayed (`QUEUEABLE` in `js/core.js`); adds 
   - `npm test` — back-end tests: the real `src/*.gs` against a fake Google Sheet (`tests/harness.js`). No network, no real data.
   - `npm run lint` — ESLint, bug-focused. Errors fail CI; warnings don't.
   - `npm run check` — both. **Run it before every commit.**
-  - `npm run check:browser` — the browser checks (`tests/browser/`): PIN lock, account groups, projects, Face ID (virtual authenticator), recurring bills to enter and category detail in real Chromium (needs Playwright). Backend answered by the fake sheet via `page.route`. CI runs them on every push and PR (job `browser`).
+  - `npm run check:browser` — the browser checks (`tests/browser/`): PIN lock, account groups, projects, Face ID (virtual authenticator), recurring bills to enter, category detail and the phone/laptop layout in real Chromium (needs Playwright). Backend answered by the fake sheet via `page.route`. CI runs them on every push and PR (job `browser`).
 - Style: match the surrounding code — `var`, `function(){}` callbacks, small helpers, short comments that explain *why*. Keep the front end working on older phones (no syntax newer than what's already used).
 - New back-end action: add a `case` in `route()` (`src/02_api.gs`) + the function in the right feature file + a test. The front end should handle `Unknown action` (old backend) with a toast telling the user to redeploy.
 - New sheet column: append at the end and add the header with `ensureHeaders(sh, col, [...])` so existing sheets keep working. Never reorder or remove columns.

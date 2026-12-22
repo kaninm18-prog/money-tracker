@@ -596,3 +596,30 @@ main { flex:1; padding:12px 16px calc(var(--nav-h) + 12px); max-width:500px; mar
 .pin-link { background:none; border:none; color:#fff; opacity:.85; font-size:0.88rem; text-decoration:underline; cursor:pointer; padding:8px; }
 .setup-note { background:rgba(255,255,255,.18); border-radius:var(--radius-sm); padding:10px 12px; font-size:0.82rem; max-width:380px; margin-bottom:14px; }
 @media (max-height:640px) { .pin-pad { grid-template-columns:repeat(3, 62px); gap:8px 18px; } .pin-pad button { width:62px; height:62px; font-size:1.4rem; } .lock-icon { display:none; } }
+
+/* ══ Laptop and wider (≥ 900px). Step 1 of the laptop layout: more room for the same app. Nothing above this line
+   changes, so the phone layout stays exactly as it is. ══ */
+@media (min-width: 900px) {
+  :root { --wide-max: 1120px; --wide-pad: max(24px, calc((100% - var(--wide-max)) / 2 + 24px)); }
+  /* the header's title, month and buttons line up with the content instead of the window's edges */
+  .header { padding-left: var(--wide-pad); padding-right: var(--wide-pad); }
+  main { max-width: var(--wide-max); padding: 16px 24px calc(var(--nav-h) + 44px); }
+  /* the account cards: in rows across the content, not a strip running off the side */
+  .account-cards-wrap { width: 100%; box-sizing: border-box; max-width: var(--wide-max); margin: 10px auto 0; padding: 0 24px 4px; flex-wrap: wrap; overflow-x: visible; }
+  /* dashboard: the cards in two columns (each filled top to bottom); the month's numbers across both */
+  #page-dashboard.active { column-count: 2; column-gap: 18px; }
+  #page-dashboard > * { break-inside: avoid; }
+  #page-dashboard > .month-summary { column-span: all; }
+  /* the other pages: a comfortable reading width for now (they get their own layouts in later steps) */
+  #page-transactions, #page-accounts, #page-projects { max-width: 760px; margin: 0 auto; }
+  /* the menu: a compact bar in the middle instead of a strip across the whole window */
+  .bottom-nav { left: 50%; right: auto; transform: translateX(-50%); width: 560px; bottom: 14px; border: 1px solid var(--border); border-radius: 22px; }
+  #toast { bottom: calc(var(--nav-h) + 30px); }
+  /* forms and pop-ups: a window in the middle instead of a sheet sliding up from the bottom */
+  .modal-overlay { align-items: center; }
+  .modal { max-width: 560px; max-height: 88vh; border-radius: var(--radius); animation: popIn .18s ease; }
+  .modal-handle { display: none; }
+  .annual-modal-overlay { padding: 4vh 0; }              /* top-anchored: it can be taller than the window */
+  .annual-modal { max-width: 760px; min-height: 0; border-radius: var(--radius); padding-bottom: 24px; }
+}
+@keyframes popIn { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }

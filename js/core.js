@@ -6,7 +6,7 @@
 // ════════════════════════════════════════════
 // Shown in Settings so you can tell whether the phone has the latest update.
 // Bump with every release: the date of the newest CHANGELOG.md heading (add .2, .3 for more the same day).
-var APP_VERSION = '2026.12.22';
+var APP_VERSION = '2026.12.22.2';
 var SCRIPT_URL = localStorage.getItem('moneyScriptUrl') || '';
 var API_TOKEN  = '';             // only in memory, and only while unlocked (it is stored encrypted — see js/lock.js)
 var viewMonth  = new Date().getMonth() + 1;
@@ -550,12 +550,20 @@ function loadAccounts() {
 // ════════════════════════════════════════════
 var PAGES = ['dashboard','transactions','accounts','projects'];
 
+// How wide to draw a chart (its SVG viewBox): 340 as always on a phone; on a wider screen a wider drawing, so the
+// text and lines grow at most 1.3× instead of stretching with the card (twice the size on a laptop).
+function chartWidth(id) {
+  var el = document.getElementById(id), w = el ? el.clientWidth : 0;
+  return Math.max(340, Math.round(w / 1.3));
+}
 function showPage(name) {
   PAGES.forEach(function(p) {
     document.getElementById('page-'+p).classList.toggle('active', p===name);
     var nb = document.getElementById('nav-'+p);
     if (nb) nb.classList.toggle('active', p===name);
   });
+  // A chart drawn while its page was hidden had no width to fit: draw it again now that it shows
+  if (name === 'dashboard') renderTrend(); else if (name === 'accounts') renderNetWorth();
   // Reset accounts edit mode when leaving accounts page
   if (name !== 'accounts' && accountsEditMode) {
     accountsEditMode = false;
