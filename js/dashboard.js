@@ -192,7 +192,7 @@ function renderDashboard() {
     sorted.forEach(function(cat) {
       var pct = Math.round(bycat[cat]/maxAmt*100);
       var color = catColor(cat, expCategories);
-      html += '<div class="cat-row">' +
+      html += '<div class="cat-row" style="cursor:pointer" onclick="openCategoryDetail(\''+escQ(cat)+'\')">' +
         '<div class="cat-dot" style="background:'+color+'"></div>' +
         '<div class="cat-name">'+catIcon(cat)+' '+cat+'</div>' +
         '<div class="cat-bar-wrap"><div class="cat-bar" style="width:'+pct+'%;background:'+color+'"></div></div>' +
