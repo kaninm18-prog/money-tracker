@@ -93,7 +93,14 @@ function step(name) { console.log('✓ ' + name); }
     const { ctx, page, errors } = await newPage(browser);
     await setupAndUnlock(page, BASE);
     const netWorth = await page.textContent('#header-networth');
-    await page.click('#cat-breakdown .cat-row:has-text("Food & Dining")');
+    const row = page.locator('#cat-breakdown .cat-row', { hasText: 'Food & Dining' });
+    await row.scrollIntoViewIfNeeded();
+    await row.click({ timeout: 10000 }).catch(async e => {      // if it ever moves, say where to, so the cause can be found
+      const pos = [];
+      for (let i = 0; i < 8; i++) { pos.push(await row.evaluate(el => { const b = el.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.left), Math.round(b.width), Math.round(b.height)].join(','); })); await page.waitForTimeout(150); }
+      console.log('cat-row positions over 1.2 s:', pos.join(' | '), '· scrollY', await page.evaluate(() => scrollY), '· requests', calls.map(c => c.action).join(','));
+      throw e;
+    });
     await opened(page);
     assert.match(await page.textContent('#cd-title'), /Food & Dining/);
     const body = await page.textContent('#cd-body');
