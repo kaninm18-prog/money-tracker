@@ -94,28 +94,18 @@ function step(name) { console.log('✓ ' + name); }
     await setupAndUnlock(page, BASE);
     const netWorth = await page.textContent('#header-networth');
     const row = page.locator('#cat-breakdown .cat-row', { hasText: 'Food & Dining' });
-    // (diagnostic, temporary) which part of the dashboard changes height, frame by frame?
-    const trace = await page.evaluate(() => new Promise(res => {
-      const parts = [...document.querySelectorAll('#page-dashboard > *, .header > *, .app-header > *')], out = [];
-      let n = 0;
-      const tick = () => {
-        out.push(parts.map(e => (e.id || e.className || e.tagName).toString().slice(0, 18) + ':' + Math.round(e.getBoundingClientRect().height)).join(' '));
-        if (++n < 30) requestAnimationFrame(tick); else res({ seq: out, fonts: document.fonts.status, fams: [...document.fonts].map(f => f.family + '/' + f.status).join(',') });
-      };
-      requestAnimationFrame(tick);
-    }));
-    if (new Set(trace.seq).size > 1) {
-      const seq = trace.seq, first = seq[0].split(' ');
-      console.log('MOVING fonts=' + trace.fonts + ' [' + trace.fams + ']');
-      seq.slice(0, 8).forEach((l, i) => console.log('FRAME ' + i + ': ' + l.split(' ').filter((x, j) => x !== first[j] || i === 0).join(' ')));
+    // The spending trend's readout must not change height with the bar under the pointer: it did (a longer month line
+    // wrapped), which moved the chart from under the pointer and back, every frame (found by CI: the card flickered).
+    await page.locator('#trend-card').scrollIntoViewIfNeeded();
+    const heights = new Set();
+    for (const bar of await page.locator('#trend-chart .thit').all()) {
+      await bar.dispatchEvent('mouseenter');
+      heights.add(await page.evaluate(() => Math.round(document.getElementById('trend-card').getBoundingClientRect().height)));
     }
-    await row.scrollIntoViewIfNeeded();
-    await row.click({ timeout: 10000 }).catch(async e => {      // if it ever moves, say where to, so the cause can be found
-      const pos = [];
-      for (let i = 0; i < 8; i++) { pos.push(await row.evaluate(el => { const b = el.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.left), Math.round(b.width), Math.round(b.height)].join(','); })); await page.waitForTimeout(150); }
-      console.log('cat-row positions over 1.2 s:', pos.join(' | '), '· scrollY', await page.evaluate(() => scrollY), '· requests', calls.map(c => c.action).join(','));
-      throw e;
-    });
+    await page.evaluate(() => trendHover(-1));
+    heights.add(await page.evaluate(() => Math.round(document.getElementById('trend-card').getBoundingClientRect().height)));
+    assert.equal(heights.size, 1, 'the trend card keeps its height whichever month is shown: ' + [...heights].join(', '));
+    await row.click();
     await opened(page);
     assert.match(await page.textContent('#cd-title'), /Food & Dining/);
     const body = await page.textContent('#cd-body');

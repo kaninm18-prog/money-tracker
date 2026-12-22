@@ -337,9 +337,12 @@ main { flex:1; padding:12px 16px calc(var(--nav-h) + 12px); max-width:500px; mar
 .pending-badge { display:inline-block; font-size:0.6rem; font-weight:700; background:var(--surface2); color:var(--text2); border:1px dashed var(--border); padding:1px 6px; border-radius:8px; margin-left:4px; vertical-align:middle; }
 .trend-sub { text-transform:none; letter-spacing:0; font-weight:500; font-size:0.68rem; }
 .trend-readout { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:8px; min-height:38px; }
-.trend-readout .tr-month { font-size:0.75rem; color:var(--text2); }
+.trend-readout > div:first-child { flex:1; min-width:0; }
+/* One line each, whatever month is shown: a line that wrapped for one month changed the card's height under the
+   pointer, which moved the chart out from under it and back (the card flickered on hover). */
+.trend-readout .tr-month { font-size:0.75rem; color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .trend-readout .tr-val { font-size:1.25rem; font-weight:800; color:var(--text); }
-.trend-readout .tr-cmp { font-size:0.72rem; color:var(--text2); text-align:right; }
+.trend-readout .tr-cmp { font-size:0.72rem; color:var(--text2); text-align:right; white-space:nowrap; flex:none; }
 .tr-up { color:var(--expense-color); font-weight:700; }
 .tr-down { color:var(--income-color); font-weight:700; }
 #trend-chart svg { display:block; width:100%; height:auto; overflow:visible; }
