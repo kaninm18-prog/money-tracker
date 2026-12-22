@@ -94,18 +94,21 @@ function step(name) { console.log('✓ ' + name); }
     await setupAndUnlock(page, BASE);
     const netWorth = await page.textContent('#header-networth');
     const row = page.locator('#cat-breakdown .cat-row', { hasText: 'Food & Dining' });
-    // (diagnostic, temporary) where does the row go, frame by frame?
+    // (diagnostic, temporary) which part of the dashboard changes height, frame by frame?
     const trace = await page.evaluate(() => new Promise(res => {
-      const el = [...document.querySelectorAll('#cat-breakdown .cat-row')].find(e => /Food/.test(e.textContent)), out = [];
+      const parts = [...document.querySelectorAll('#page-dashboard > *, .header > *, .app-header > *')], out = [];
       let n = 0;
       const tick = () => {
-        const b = el.getBoundingClientRect();
-        out.push(Math.round(b.top) + ',' + Math.round(b.left) + ',' + Math.round(b.width) + ' h' + document.documentElement.scrollHeight + ' y' + Math.round(scrollY) + ' w' + innerWidth + 'x' + innerHeight);
-        if (++n < 40) requestAnimationFrame(tick); else res(out);
+        out.push(parts.map(e => (e.id || e.className || e.tagName).toString().slice(0, 18) + ':' + Math.round(e.getBoundingClientRect().height)).join(' '));
+        if (++n < 30) requestAnimationFrame(tick); else res({ seq: out, fonts: document.fonts.status, fams: [...document.fonts].map(f => f.family + '/' + f.status).join(',') });
       };
       requestAnimationFrame(tick);
     }));
-    if (new Set(trace).size > 1) console.log('MOVING cat-row:', [...new Set(trace)].join(' | '));
+    if (new Set(trace.seq).size > 1) {
+      const seq = trace.seq, first = seq[0].split(' ');
+      console.log('MOVING fonts=' + trace.fonts + ' [' + trace.fams + ']');
+      seq.slice(0, 8).forEach((l, i) => console.log('FRAME ' + i + ': ' + l.split(' ').filter((x, j) => x !== first[j] || i === 0).join(' ')));
+    }
     await row.scrollIntoViewIfNeeded();
     await row.click({ timeout: 10000 }).catch(async e => {      // if it ever moves, say where to, so the cause can be found
       const pos = [];
