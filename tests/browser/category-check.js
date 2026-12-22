@@ -94,6 +94,18 @@ function step(name) { console.log('✓ ' + name); }
     await setupAndUnlock(page, BASE);
     const netWorth = await page.textContent('#header-networth');
     const row = page.locator('#cat-breakdown .cat-row', { hasText: 'Food & Dining' });
+    // (diagnostic, temporary) where does the row go, frame by frame?
+    const trace = await page.evaluate(() => new Promise(res => {
+      const el = [...document.querySelectorAll('#cat-breakdown .cat-row')].find(e => /Food/.test(e.textContent)), out = [];
+      let n = 0;
+      const tick = () => {
+        const b = el.getBoundingClientRect();
+        out.push(Math.round(b.top) + ',' + Math.round(b.left) + ',' + Math.round(b.width) + ' h' + document.documentElement.scrollHeight + ' y' + Math.round(scrollY) + ' w' + innerWidth + 'x' + innerHeight);
+        if (++n < 40) requestAnimationFrame(tick); else res(out);
+      };
+      requestAnimationFrame(tick);
+    }));
+    if (new Set(trace).size > 1) console.log('MOVING cat-row:', [...new Set(trace)].join(' | '));
     await row.scrollIntoViewIfNeeded();
     await row.click({ timeout: 10000 }).catch(async e => {      // if it ever moves, say where to, so the cause can be found
       const pos = [];
