@@ -37,8 +37,9 @@ function fetchAndRenderAnnualSummary() {
 function renderAnnualSummaryContent(res) {
   var totalInc = res.totalIncome || 0;
   var totalExp = res.totalExpenses || 0;
-  var surplus = totalInc - totalExp;
-  var savingsRate = totalInc > 0 ? Math.round(surplus / totalInc * 100) : 0;
+  var totalDed = res.totalDeductions || 0;        // salary deductions: taken off before the surplus, not spending
+  var surplus = totalInc - totalDed - totalExp;
+  var savingsRate = totalInc - totalDed > 0 ? Math.round(surplus / (totalInc - totalDed) * 100) : 0;
   var monthly = res.monthly || [];
   var catBreakdown = res.categories || res.categoryBreakdown || [];
   monthly.forEach(function(m){ if (m.expenses === undefined) m.expenses = (m.regularExpenses||0) + (m.projectExpenses||0); });
@@ -55,10 +56,16 @@ function renderAnnualSummaryContent(res) {
     var pct = totalExp > 0 ? Math.round((c.amount||0)/totalExp*100) : 0;
     return '<div class="annual-cat-row" style="cursor:pointer" onclick="openCategoryDetail(\''+escQ(c.category||'Other')+'\')"><div class="annual-cat-icon">'+catIcon(c.category)+'</div><div class="annual-cat-name">'+escQ(c.category||'Other')+'</div><div class="annual-cat-pct">'+pct+'%</div><div class="annual-cat-amt">'+fmtMoney(c.amount||0)+'</div></div>';
   }).join('');
+  var dedHtml = totalDed > 0 ? '<div class="card" style="margin-bottom:12px"><div class="card-title">Salary deductions</div>' +
+    (res.deductions || []).map(function(c){
+      return '<div class="annual-cat-row"><div class="annual-cat-icon">'+dedIcon(c.category)+'</div><div class="annual-cat-name">'+recEsc(c.category)+'</div><div class="annual-cat-pct"></div><div class="annual-cat-amt">'+fmtMoney(c.amount)+'</div></div>';
+    }).join('') +
+    '<div class="balance-mode-desc" style="margin-top:6px">'+fmtMoney(totalDed)+' taken off your pay before it reached you. Income above is before these; the savings rate is of your take-home pay ('+fmtMoney(totalInc - totalDed)+').</div></div>' : '';
   var srColor = savingsRate >= 20 ? 'var(--income-color)' : savingsRate >= 0 ? 'var(--transfer-color)' : 'var(--expense-color)';
   var html = '<div class="savings-rate-hero"><div class="savings-rate-pct">'+savingsRate+'%</div><div class="savings-rate-label">Savings Rate</div></div>' +
     '<div class="annual-metric-grid"><div class="annual-metric"><div class="annual-metric-val" style="color:var(--income-color)">'+fmtMoney(totalInc)+'</div><div class="annual-metric-label">Total Income</div></div><div class="annual-metric"><div class="annual-metric-val" style="color:var(--expense-color)">'+fmtMoney(totalExp)+'</div><div class="annual-metric-label">Total Expenses</div></div><div class="annual-metric"><div class="annual-metric-val" style="color:'+(surplus>=0?'var(--income-color)':'var(--expense-color)')+'">'+fmtMoney(surplus)+'</div><div class="annual-metric-label">'+(surplus>=0?'Surplus':'Deficit')+'</div></div><div class="annual-metric"><div class="annual-metric-val" style="color:'+srColor+'">'+savingsRate+'%</div><div class="annual-metric-label">Saved</div></div></div>' +
     '<div class="card" style="margin-bottom:12px"><div class="card-title">Month by Month</div><div style="display:flex;gap:10px;font-size:0.68rem;color:var(--text2);margin-bottom:6px"><span style="color:var(--income-color)">▌ Income</span><span style="color:var(--expense-color)">▌ Expenses</span></div><div class="month-bars">'+barsHtml+'</div></div>' +
+    dedHtml +
     '<div class="card"><div class="card-title">Category Breakdown</div>'+(catHtml || '<div class="empty" style="padding:20px"><p>No expense data</p></div>')+'</div>';
   document.getElementById('annual-summary-content').innerHTML = html;
 }
@@ -86,9 +93,9 @@ function exportYear() {
   if (typeof XLSX === 'undefined') { toast('SheetJS not loaded'); return; }
   toast('Fetching year data…');
   api({action:'getAnnualSummary', year:viewYear}).then(function(res){
-    var summaryRows = [['Month','Income','Expenses','Net']];
+    var summaryRows = [['Month','Income','Deductions','Expenses','Net']];
     if (res.ok && res.monthly) {
-      res.monthly.forEach(function(m, i){ var ex = m.expenses !== undefined ? m.expenses : (m.regularExpenses||0) + (m.projectExpenses||0); summaryRows.push([MONTH_NAMES[i], m.income||0, ex, (m.income||0)-ex]); });
+      res.monthly.forEach(function(m, i){ var ex = m.expenses !== undefined ? m.expenses : (m.regularExpenses||0) + (m.projectExpenses||0); summaryRows.push([MONTH_NAMES[i], m.income||0, m.deductions||0, ex, (m.income||0)-(m.deductions||0)-ex]); });
     }
     var txnRows = [['Date','Type','Category','Amount','Account','Note']];
     transactions.forEach(function(t){

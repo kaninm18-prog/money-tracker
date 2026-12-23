@@ -15,8 +15,8 @@ function getBudgets(p) {
   var m = (p && p.month) ? parseInt(p.month) : (new Date().getMonth() + 1);
   var y = (p && p.year)  ? parseInt(p.year)  : new Date().getFullYear();
   var expRows = sheetToRows(getSheet(SHEET.EXPENSES), function(d) {
-    return { date: formatDate(d[0]), amount: toFloat(d[1]), category: d[2], projectId: d[7] || '' };
-  }).filter(function(r) { return dateMatchesMonth(r.date, m, y); });
+    return { date: formatDate(d[0]), amount: toFloat(d[1]), category: d[2], projectId: d[7] || '', ded: isDeduction(d) };
+  }).filter(function(r) { return !r.ded && dateMatchesMonth(r.date, m, y); });
   budgets.forEach(function(b) {
     var spent = expRows
       .filter(function(e) { return e.category === b.category && (b.appliesToProjects || !e.projectId); })

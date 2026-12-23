@@ -122,13 +122,17 @@ function computeBalance() {
   if (mode === 'monthly_balance') {
     var inc = transactions.filter(function(t){return t.type==='income';}).reduce(function(s,t){return s+t.amount;},0);
     var exp = transactions.filter(function(t){return t.type==='expense'&&!t.projectId;}).reduce(function(s,t){return s+t.amount;},0);
-    return inc - exp;
+    return inc - monthDeductions() - exp;
   }
   if (mode === 'available_cash') {
     return accounts.filter(function(a){return a.type==='cash'||a.type==='bank';}).reduce(function(s,a){return s+acctThb(a);},0);
   }
   // net worth = accounts + owed to you. Investments are inside their linked accounts (Wealth Planner value).
   return totalBalance + receivablesOwed();
+}
+// Taken off salaries this month (tax, social security…): not spending, but not money you kept either
+function monthDeductions() {
+  return transactions.filter(function(t){ return t.type === 'deduction'; }).reduce(function(s,t){ return s + t.amount; }, 0);
 }
 function anyLinkedAccount() { return accounts.some(function(a){ return a.linked; }); }
 // Money people still owe you (pending advances / reimbursements) — it's yours, so it counts in net worth
@@ -172,13 +176,19 @@ function renderDashboard() {
   var incomes         = transactions.filter(function(t){return t.type==='income';});
   var totalExp  = regularExpenses.reduce(function(s,t){return s+t.amount;},0);
   var totalInc  = incomes.reduce(function(s,t){return s+t.amount;},0);
-  var net       = totalInc - totalExp;
+  var totalDed  = monthDeductions();
+  var net       = totalInc - totalDed - totalExp;
 
   document.getElementById('stat-income').textContent  = fmtMoney(totalInc);
   document.getElementById('stat-expense').textContent = fmtMoney(totalExp);
   var netEl = document.getElementById('stat-net');
   netEl.textContent = fmtMoney(net);
   netEl.className = 'pill-val pill-net ' + (net >= 0 ? 'pos' : 'neg');
+  var dedEl = document.getElementById('stat-ded');
+  if (dedEl) {
+    dedEl.style.display = totalDed > 0 ? '' : 'none';
+    dedEl.textContent = totalDed > 0 ? 'Income is before ' + fmtMoney(totalDed) + ' in salary deductions (tax, social security…); Net is after them.' : '';
+  }
 
   // Category breakdown (regular expenses only, excluding project expenses)
   var bycat = {};
@@ -208,6 +218,7 @@ function renderDashboard() {
     '<div class="empty"><div class="empty-icon">📭</div><p>No activity this month</p></div>';
   document.getElementById('recent-list').innerHTML = rhtml;
   renderTrend();
+  renderSalaryCard();
   renderAskBills();
   renderSmart();
   var yrEl = document.getElementById('year-review-yr');

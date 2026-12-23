@@ -60,7 +60,7 @@ function renderTransactions() {
     Object.keys(byDate).sort(function(a,b){return b.localeCompare(a);}).forEach(function(date) {
       var dayInc = byDate[date].filter(function(t){return t.type==='income';}).reduce(function(s,t){return s+t.amount;},0);
       var dayExp = byDate[date].filter(function(t){return t.type==='expense';}).reduce(function(s,t){return s+t.amount;},0);
-      var dayNet = dayInc - dayExp;
+      var dayNet = dayInc - dayExp - byDate[date].filter(function(t){return t.type==='deduction';}).reduce(function(s,t){return s+t.amount;},0);
       html += '<div class="txn-date-header"><span>'+(global ? fmtDateY(date) : fmtDate(date))+'</span>' +
         '<span style="color:'+(dayNet>=0?'var(--income-color)':'var(--expense-color)')+'">'+fmtMoney(dayNet)+'</span></div>';
       byDate[date].forEach(function(t){ html += txnHtml(t); });
@@ -110,6 +110,11 @@ function txnHtml(t) {
       (t.projectId   ? '<span class="project-badge">📁 '+t.projectId+'</span>' : '');
     sublabel = (t.note||'—') + (t.account ? ' · '+t.account : '') + (t.origAmount && t.currency ? ' · '+fmtCur(t.origAmount, t.currency) : '');
     amountStr = '−'+fmtMoney(t.amount); amountClass = 'expense';
+  } else if (t.type === 'deduction') {
+    icon = dedIcon(t.category);
+    label = recEsc(t.category || 'Deduction') + '<span class="recurring-badge">salary deduction</span>';
+    sublabel = (t.note && t.note !== t.category ? recEsc(t.note) : 'Taken off your salary') + (t.account ? ' · ' + recEsc(t.account) : '');
+    amountStr = '−'+fmtMoney(t.amount); amountClass = 'expense';
   } else if (t.type === 'income') {
     icon = catIcon(t.category); label = t.category||'Income';
     sublabel = (t.note||'—') + (t.account ? ' · '+t.account : '') + (t.origAmount && t.currency ? ' · '+fmtCur(t.origAmount, t.currency) : '');
@@ -141,6 +146,7 @@ function txnHtml(t) {
   if (t.pending) label += '<span class="pending-badge">⏳ waiting to sync</span>';
   var onclickAttr = '';
   if (t.type==='expense')    onclickAttr = 'onclick="openEditExpense('+t.rowIndex+')"';
+  else if (t.type==='deduction')  onclickAttr = 'onclick="openEditDeduction('+t.rowIndex+')"';
   else if (t.type==='income')     onclickAttr = 'onclick="openEditIncome('+t.rowIndex+')"';
   else if (t.type==='transfer')   onclickAttr = 'onclick="openEditTransfer('+t.rowIndex+')"';
   else if (t.type==='receivable') onclickAttr = 'onclick="openEditReceivable('+t.rowIndex+')"';

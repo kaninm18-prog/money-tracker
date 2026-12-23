@@ -81,6 +81,11 @@ function route(p) {
       case "checkRecurring":         return checkRecurring();
       case "fillRecurring":          return fillRecurring(p);
       case "skipRecurring":          return skipRecurring(p);
+      case "getSalary":              return getSalary();
+      case "setSalary":              return setSalary(p);
+      case "deleteSalary":           return deleteSalary(p);
+      case "addSalary":              return addSalary(p);
+      case "skipSalary":             return skipSalary(p);
       case "getTrends":              return getTrends(p);
       case "searchTransactions":     return searchTransactions(p);
       case "backupNow":              return jsonResponse({ ok: true, name: backupNow(), last: todayStr() });
@@ -114,6 +119,7 @@ function bootstrap(p) {
   var ins  = run(getInstallmentPlans);
   var bud  = run(function(){ return getBudgets(p); });
   var rcr  = run(getRecurring);
+  var sal  = run(getSalary);
   var trd  = run(function(){ return getTrends(p); });
   var hist = expenseHistory(180);
   var live = liveNetWorth(acc);
@@ -125,7 +131,7 @@ function bootstrap(p) {
   return jsonResponse({
     ok: true,
     accounts: acc, categories: exp, incomeCategories: inc, transactions: txn,
-    projects: prj, receivables: rec, installmentPlans: ins, budgets: bud, recurringExpenses: rcr,
+    projects: prj, receivables: rec, installmentPlans: ins, budgets: bud, recurringExpenses: rcr, salary: sal,
     trends: trd, netWorth: nwh, history: hist, checked: !!p.runChecks, generated: generated,
     prices: { last: props.getProperty("LAST_PRICE_REFRESH") || "", daily: !!props.getProperty("PRICES_DAILY") },
     backup: { last: props.getProperty("LAST_BACKUP") || "", weekly: !!props.getProperty("BACKUP_WEEKLY") }

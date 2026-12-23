@@ -6,7 +6,7 @@
 // ════════════════════════════════════════════
 // Shown in Settings so you can tell whether the phone has the latest update.
 // Bump with every release: the date of the newest CHANGELOG.md heading (add .2, .3 for more the same day).
-var APP_VERSION = '2026.12.22.3';
+var APP_VERSION = '2026.12.23';
 var SCRIPT_URL = localStorage.getItem('moneyScriptUrl') || '';
 var API_TOKEN  = '';             // only in memory, and only while unlocked (it is stored encrypted — see js/lock.js)
 var viewMonth  = new Date().getMonth() + 1;
@@ -461,6 +461,7 @@ function applyData(d) {
   if (d.installmentPlans && d.installmentPlans.ok) { installmentPlans=d.installmentPlans.installmentPlans||[]; }
   if (d.budgets && d.budgets.ok)           { budgets=d.budgets.budgets||[]; }
   if (d.recurringExpenses && d.recurringExpenses.ok) { recurringExpenses=d.recurringExpenses.recurring||[]; }
+  if (d.salary && d.salary.ok) { salaryPlans=d.salary.salary||[]; }
   if (d.trends && d.trends.ok) { trends=d.trends.months||[]; }
   if (d.backup) { backupInfo = d.backup; }
   if (d.history && d.history.ok) { setHistory(d.history); }
@@ -597,6 +598,7 @@ function renderAll() {
   renderInstallments();
   renderBudgetPlanner();
   renderRecurring();
+  renderSalarySettings();
   renderUpcoming();
   renderBackupStatus();
   renderNetWorth();

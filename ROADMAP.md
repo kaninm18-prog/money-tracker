@@ -61,7 +61,7 @@ Plan: [`docs/stage-4-plan.md`](docs/stage-4-plan.md) (agreed 2026-11-22).
   - [ ] **Tax-fund planner**: this tax year's SSF / RMF / ThaiESG bought vs the yearly limits, and the room left. Reads income from Money Tracker, so it needs a new export tab (a contract change). Confirm the year's rules from an official source first; they change. Most useful before the end of a year.
   - [ ] **Rebalancing helper**: where the next contribution should go to get back to the allocation targets (e.g. "next ฿10,000: ฿6,000 bonds, ฿4,000 gold"). Small: uses the existing targets.
   - [ ] **Goals**: named targets with an amount and a date (retirement, a house deposit), linked holdings or brokers, progress, and the monthly amount needed at an assumed return. Needs a Goals tab.
-  - [ ] **Projection / retirement**: today's investments plus a monthly top-up at an assumed return, up to age 55 or 60 (uses the birth date already saved); "on track / short by ฿X".
+  - [x] **Projection / retirement** (done in the Wealth Planner, its Retirement tab): today's investments plus a monthly top-up at an assumed return, up to age 55 or 60 (uses the birth date already saved); "on track / short by ฿X".
   - [ ] **Calendar**: one list of what's coming: tax-fund lots unlocking, expected dividends (XD dates), lock-in ends. Small: the data is already there.
   - [ ] **Assets over time**: yearly depreciation for a car or electronics, and a "last valued" reminder for property, so Other assets stays realistic.
 
