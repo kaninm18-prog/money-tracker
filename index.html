@@ -122,6 +122,12 @@
           <div class="pill-val pill-net" id="stat-net">฿0</div>
         </div>
       </div>
+      <div class="stat-ded" id="stat-ded" style="display:none"></div>
+
+      <div class="card" id="salary-card" style="display:none">
+        <div class="card-title">💼 Salary to add</div>
+        <div id="salary-list"></div>
+      </div>
 
       <div class="card" id="ask-card" style="display:none">
         <div class="card-title">🧾 Bills to enter</div>
@@ -666,6 +672,59 @@
   </div>
 </div>
 
+<!-- ══ Salary setup Modal ══ -->
+<div class="modal-overlay" id="salary-modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="sal-set-title">Set up salary</div>
+    <div class="form-group"><label class="form-label">Name</label>
+      <input type="text" class="form-control" id="sal-set-name" placeholder="e.g. Salary"></div>
+    <div style="display:flex;gap:10px">
+      <div class="form-group" style="flex:2"><label class="form-label">Paid into</label><select class="form-control" id="sal-set-acct"></select></div>
+      <div class="form-group" style="flex:1"><label class="form-label">Pay day</label>
+        <input type="number" class="form-control" id="sal-set-day" min="1" max="31" inputmode="numeric" placeholder="25"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Gross salary, before deductions (฿)</label>
+      <input type="number" class="form-control" id="sal-set-gross" step="0.01" inputmode="decimal" oninput="salSetupNet()"></div>
+    <div class="form-group"><label class="form-label">Deductions each month</label>
+      <div id="sal-set-lines"></div>
+      <button class="nudge-btn ghost sal-addline" onclick="salSetupAddLine()">+ Add deduction</button>
+      <div class="sal-net" id="sal-set-net"></div>
+      <div class="balance-mode-desc">Take the amounts from your payslip. Leave a line empty if it doesn't apply. You can change any number on pay day.</div></div>
+    <div class="form-group"><label class="form-label">First pay day on or after</label>
+      <input type="date" class="form-control" id="sal-set-start"></div>
+    <div class="form-group"><span class="toggle-label">Active</span>
+      <label class="toggle"><input type="checkbox" id="sal-set-active" checked><span class="toggle-slider"></span></label></div>
+    <button class="btn btn-primary" id="sal-set-save" onclick="saveSalarySetup()">Save</button>
+    <div style="height:8px"></div>
+    <button class="btn btn-danger" id="sal-set-del" onclick="deleteSalarySetup()" style="display:none">Delete</button>
+    <div style="height:8px"></div>
+    <button class="btn btn-ghost" onclick="closeModal('salary-modal')">Cancel</button>
+  </div>
+</div>
+
+<!-- ══ Deduction Modal (edit one salary deduction) ══ -->
+<div class="modal-overlay" id="deduction-modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Edit deduction</div>
+    <div class="form-group"><label class="form-label">Amount (฿)</label>
+      <input type="number" class="form-control" id="ded-amount" step="0.01" inputmode="decimal"></div>
+    <div style="display:flex;gap:10px">
+      <div class="form-group" style="flex:1"><label class="form-label">Type</label><select class="form-control" id="ded-type"></select></div>
+      <div class="form-group" style="flex:1"><label class="form-label">Date</label><input type="date" class="form-control" id="ded-date"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Note</label><input type="text" class="form-control" id="ded-note"></div>
+    <div class="form-group"><label class="form-label">Account</label><select class="form-control" id="ded-acct"></select></div>
+    <div class="balance-mode-desc" style="margin-bottom:10px">Taken off your salary before it was paid. Not counted as spending.</div>
+    <button class="btn btn-primary" onclick="saveDeduction()">Update</button>
+    <div style="height:8px"></div>
+    <button class="btn btn-ghost" onclick="deleteDeduction()">Delete</button>
+    <div style="height:8px"></div>
+    <button class="btn btn-ghost" onclick="closeModal('deduction-modal')">Cancel</button>
+  </div>
+</div>
+
 <!-- ══ Recurring Modal ══ -->
 <div class="modal-overlay" id="rec-modal">
   <div class="modal">
@@ -723,6 +782,13 @@
           <div><div class="balance-mode-label">Available Cash</div><div class="balance-mode-desc">Cash + bank accounts only</div></div>
         </div>
       </div>
+    </div>
+    <div class="card" style="margin-bottom:12px">
+      <div class="card-title">Salary</div>
+      <div class="balance-mode-desc" style="margin-bottom:8px">Your gross pay and what is taken off it (tax, social security, provident fund…). On pay day the dashboard shows it to check, then adds the salary as income and each deduction on its own. Deductions are not counted as spending.</div>
+      <div id="settings-salary"></div>
+      <div style="height:8px"></div>
+      <button class="btn btn-ghost btn-sm" id="sal-new-btn" onclick="openSalarySetup()">+ Set up salary</button>
     </div>
     <div class="card" style="margin-bottom:12px">
       <div class="card-title">Recurring expenses</div>
@@ -920,6 +986,7 @@
 <script src="js/installments.js"></script>
 <script src="js/budgets.js"></script>
 <script src="js/reports.js"></script>
+<script src="js/salary.js"></script>
 <script src="js/suggest.js"></script>
 </body>
 </html>

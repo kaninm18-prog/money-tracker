@@ -9,7 +9,7 @@ function getAllTransactions(p) {
   }
   var txns = [];
   sheetToRows(getSheet(SHEET.EXPENSES), function(d, ri) {
-    return { rowIndex: ri, type: "expense", date: formatDate(d[0]), amount: toFloat(d[1]),
+    return { rowIndex: ri, type: isDeduction(d) ? "deduction" : "expense", date: formatDate(d[0]), amount: toFloat(d[1]),
       category: d[2], note: d[3], account: d[4],
       isRecurring: toBool(d[5]), recurrencePeriod: d[6] || "", projectId: d[7] || "",
       origAmount: toFloat(d[8]) || 0, currency: d[9] || "", id: String(d[10] || "") };
@@ -49,14 +49,15 @@ function getAllTransactions(p) {
 function getSummary(p) {
   var m = parseInt(p.month), y = parseInt(p.year);
   function inMonth(dateStr) { return dateMatchesMonth(dateStr, m, y); }
-  var totalExpense = 0, totalIncome = 0;
-  sheetToRows(getSheet(SHEET.EXPENSES), function(d){ return { date: formatDate(d[0]), amount: toFloat(d[1]) }; })
-    .forEach(function(r){ if (inMonth(r.date)) totalExpense += r.amount; });
+  var totalExpense = 0, totalIncome = 0, totalDeductions = 0;
+  sheetToRows(getSheet(SHEET.EXPENSES), function(d){ return { date: formatDate(d[0]), amount: toFloat(d[1]), ded: isDeduction(d) }; })
+    .forEach(function(r){ if (!inMonth(r.date)) return; if (r.ded) totalDeductions += r.amount; else totalExpense += r.amount; });
   sheetToRows(getSheet(SHEET.INCOME), function(d){ return { date: formatDate(d[0]), amount: toFloat(d[1]) }; })
     .forEach(function(r){ if (inMonth(r.date)) totalIncome += r.amount; });
   return jsonResponse({ ok: true,
     totalExpense: Math.round(totalExpense*100)/100,
     totalIncome:  Math.round(totalIncome*100)/100,
-    net:          Math.round((totalIncome-totalExpense)*100)/100 });
+    totalDeductions: round2(totalDeductions),
+    net:          Math.round((totalIncome-totalDeductions-totalExpense)*100)/100 });
 }
 

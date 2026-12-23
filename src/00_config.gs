@@ -3,6 +3,8 @@
 //
 //  Sheets:
 //    Expenses         → Date | Amount(THB) | Category | Note | Account | IsRecurring | RecurrencePeriod | ProjectId | OrigAmount | Currency | Id | CreatedAt (ms)
+//                       | Kind ("deduction" = taken off a salary before it was paid: tax, social security…; see 26_salary.gs.
+//                         It leaves the account like any expense, but is not spending: kept out of totals, budgets, trends)
 //    Income           → Date | Amount(THB) | Category | Note | Account | OrigAmount | Currency | Id
 //    Transfers        → Date | Amount (in From currency) | FromAccount | ToAccount | Note | ReceivedAmount (in To currency, optional) | Id
 //    Accounts         → Name | Type | StartingBalance | CreditLimit | DueDay | StatementDay | Currency | Rate (THB per 1 unit) | LinkedTo
@@ -18,6 +20,8 @@
 //    CategoryBudgets  → Category | MonthlyLimit | AlertThreshold | IsActive | AppliesToProjects
 //    RecurringExpenses→ Description | Amount | Category | Account | DayOfMonth | StartDate | Status | LastGenerated | ProjectId | Frequency | MonthOfYear | AskAmount
 //                       AskAmount TRUE = the amount changes each time: never created automatically; the app asks (fillRecurring).
+//    Salary           → Name | Account | DayOfMonth | Gross | Deductions (JSON [{name,type,amount}]) | StartDate | LastAdded | Status
+//                       one row per salary: on its pay day the app shows a card to review, then addSalary adds the rows
 //    AllocationTargets→ Class | TargetPct
 //    NetWorthHistory  → Month (yyyy-MM) | Date | Accounts | Investments | Assets | NetWorth | Receivables  (one snapshot per month, latest wins)
 //    _Prices          → scratch sheet (hidden) where GOOGLEFINANCE formulas are evaluated
@@ -43,6 +47,7 @@ var SHEET = {
   REPAYMENTS:   "ReceivableRepayments",
   NETWORTH:     "NetWorthHistory",
   PRICES:       "_Prices",
-  LINKED_FLOWS: "_Export_LinkedFlows"
+  LINKED_FLOWS: "_Export_LinkedFlows",
+  SALARY:       "Salary"
 };
 
