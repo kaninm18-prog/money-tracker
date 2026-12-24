@@ -2,6 +2,10 @@
 
 One line per change the user would notice. Newest first.
 
+## 2026-12-24
+- Salary: a line can now be **Extra income** (paid with your salary) or a **Company-paid benefit** (the company pays it for you but it counts as your income, like housing loan interest: it is added as income and taken off again, so your bank balance doesn't move). Leave any line's amount **blank** in Settings → Salary when it changes every month: the pay-day card then waits until you fill it in. Needs the backend redeployed (it deploys from `main` automatically).
+- Adding an expense or income: the form is much shorter. **Category** and **Account** are now two fields side by side; tap one to pick in its own window (categories as icon cards, accounts as a list). For expenses, the accounts you used most in the last 90 days are at the top.
+
 ## 2026-12-23
 - **Salary with deductions.** Set it up once in Settings → **Salary**: the account it's paid into, the pay day, the gross salary and what is taken off it (social security, tax, provident fund, and your own lines such as a co-op or loan). On pay day the dashboard shows **💼 Salary to add** with every number filled in and the **net to your bank**, to check against what arrived. Change any number, add a one-off line (overtime, a bonus, another deduction), then tap **Add**: the gross salary is added as income and each deduction as its own entry, all on the same day and account, so the balance moves by exactly the net. Tick **Use these amounts from now on** when your pay changes. **No salary this month** passes a pay day. Deductions are not spending: they stay out of the expense total, budgets, the spending trend and categories, and show in the year review on their own (handy at tax time). The month's Net and the year's surplus are after them, and the savings rate is of your take-home pay. Tap a deduction in Transactions to change or delete it. Your past salary entries stay as they are. Needs the backend redeployed (it deploys from `main` automatically).
 

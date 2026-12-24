@@ -6,23 +6,39 @@
 // so the account moves by exactly the net pay. Deductions are not spending: totals, budgets, trends, the category
 // breakdown and suggestions leave them out (isDeduction). Like the AskAmount bills nothing is added by itself, and
 // only the oldest pay day still waiting can be added or skipped.
+// Besides deductions, a line can be more income: "Extra income" (paid with the salary: one more Income row) or a
+// "Company-paid benefit" (e.g. the company pays the housing loan interest: taxed as income but never reaches the
+// account, so it is added as an Income row and as a deduction of the same amount). A line saved without an amount
+// (ask: true) changes every month: the card leaves it empty and it must be typed in before adding.
 
 var DEDUCTION_TYPES = ["Tax", "Social Security", "Provident fund", "Other deduction"];
+var EXTRA_INCOME = "Extra income", PAID_BENEFIT = "Company-paid benefit";
 var KIND_COL = 13;                                        // Expenses.Kind
 
 // One row of the Expenses sheet (the raw values) → is it a salary deduction?
 function isDeduction(d) { return String(d[KIND_COL - 1] || "") === "deduction"; }
 
+function isBlank(v) { return v === undefined || v === null || String(v).trim() === ""; }
 function salaryLines(list) {
   var out = [];
   (Array.isArray(list) ? list : []).forEach(function(l) {
     if (!l) return;
-    var type = DEDUCTION_TYPES.indexOf(String(l.type || "")) >= 0 ? String(l.type) : "Other deduction";
+    var type = DEDUCTION_TYPES.concat([EXTRA_INCOME, PAID_BENEFIT]).indexOf(String(l.type || "")) >= 0 ? String(l.type) : "Other deduction";
     var amt = round2(toFloat(l.amount));
     if (amt < 0) amt = 0;
-    out.push({ name: String(l.name || "").replace(/\s+/g, " ").trim().substring(0, 60), type: type, amount: amt });
+    var o = { name: String(l.name || "").replace(/\s+/g, " ").trim().substring(0, 60), type: type, amount: amt };
+    if (toBool(l.ask) || isBlank(l.amount)) o.ask = true;
+    out.push(o);
   });
   return out;
+}
+// The lines as saved with the salary: one that is asked every time keeps no amount
+function planLines(list) {
+  return salaryLines(list).map(function(l){ if (l.ask) l.amount = 0; return l; });
+}
+// What the lines add to the pay that reaches the account (a benefit adds and takes off the same)
+function linesNet(lines) {
+  return lines.reduce(function(t, l){ return l.type === PAID_BENEFIT ? t : l.type === EXTRA_INCOME ? t + l.amount : t - l.amount; }, 0);
 }
 function parseLines(s) { try { return salaryLines(JSON.parse(String(s || "[]"))); } catch (e) { return []; } }
 
@@ -56,8 +72,8 @@ function setSalary(p) {
   if (!acc) return jsonResponse({ ok: false, error: "Choose the account it is paid into" });
   if (String(acc.currency || "THB") !== "THB") return jsonResponse({ ok: false, error: "A salary is entered in baht: choose a baht account" });
   if (acc.linked) return jsonResponse({ ok: false, error: "Choose a bank account, not a linked investment account" });
-  var lines = salaryLines(p.deductions), total = lines.reduce(function(s, l){ return s + l.amount; }, 0);
-  if (total > gross) return jsonResponse({ ok: false, error: "The deductions are more than the salary" });
+  var lines = planLines(p.deductions);
+  if (gross + linesNet(lines) < -0.004) return jsonResponse({ ok: false, error: "The deductions are more than the salary" });
   var sh = getSheet(SHEET.SALARY), day = Math.min(31, Math.max(1, parseInt(p.dayOfMonth) || 1));
   var vals = [name, String(acc.name).trim(), day, gross, JSON.stringify(lines), p.startDate || todayStr()];
   var status = p.status === "paused" ? "paused" : "active";
@@ -97,7 +113,8 @@ function salaryFor(p) {
 }
 
 // Add one pay day's salary, with the numbers as checked on the card. p: key, rowIndex, dueDate, gross,
-// deductions [{name,type,amount}], extras [{name,amount}] (one-off income, e.g. overtime: more Income rows),
+// deductions [{name,type,amount,ask}] (all of the salary's lines, extra income and benefits too), extras
+// [{name,amount,type}] (one-off income, e.g. overtime, or a one-off benefit: never remembered),
 // remember (true: these gross and deduction amounts become the salary's from now on), id (the app's client id:
 // the gross Income row gets it, the others id-X1…, id-D1…; a resend after a lost answer finds it and adds nothing).
 function addSalary(p) {
@@ -108,18 +125,19 @@ function addSalary(p) {
   if (s.error) return jsonResponse({ ok: false, error: s.error });
   var gross = round2(toFloat(p.gross));
   if (!(gross > 0)) return jsonResponse({ ok: false, error: "Enter the gross salary" });
-  var lines = salaryLines(p.deductions).filter(function(l){ return l.amount > 0; });
-  var extras = (Array.isArray(p.extras) ? p.extras : []).map(function(x) {
-    return { name: String((x && x.name) || "").replace(/\s+/g, " ").trim().substring(0, 60), amount: round2(toFloat(x && x.amount)) };
-  }).filter(function(x){ return x.amount > 0; });
-  var paid = extras.reduce(function(t, x){ return t + x.amount; }, gross);
-  var taken = lines.reduce(function(t, l){ return t + l.amount; }, 0);
-  if (taken > paid + 0.004) return jsonResponse({ ok: false, error: "The deductions are more than the pay" });
+  var empty = (Array.isArray(p.deductions) ? p.deductions : []).filter(function(l){ return l && isBlank(l.amount); })[0];
+  if (empty) return jsonResponse({ ok: false, error: "Enter the amount for " + (empty.name || empty.type || "every line") + " (0 if none)" });
+  var oneOff = salaryLines(p.extras).map(function(x){ if (x.type !== PAID_BENEFIT) x.type = EXTRA_INCOME; return x; });
+  var all = salaryLines(p.deductions).concat(oneOff).filter(function(l){ return l.amount > 0; });
+  var extras = all.filter(function(l){ return l.type === EXTRA_INCOME || l.type === PAID_BENEFIT; });
+  var lines = all.filter(function(l){ return l.type !== EXTRA_INCOME; });
+  var net = gross + linesNet(all);
+  if (net < -0.004) return jsonResponse({ ok: false, error: "The deductions are more than the pay" });
   var id = String(p.id || newId("I")), date = String(p.dueDate);
   var incSh = getSheet(SHEET.INCOME), expSh = getSheet(SHEET.EXPENSES);
   ensureRowIds(SHEET.EXPENSES);
   var inc = [[date, gross, "Salary", s.name, s.account, "", "", id]];
-  extras.forEach(function(x, k){ inc.push([date, x.amount, "Salary", s.name + (x.name ? " · " + x.name : ""), s.account, "", "", id + "-X" + (k + 1)]); });
+  extras.forEach(function(x, k){ inc.push([date, x.amount, "Salary", s.name + " · " + (x.name || x.type), s.account, "", "", id + "-X" + (k + 1)]); });
   incSh.getRange(incSh.getLastRow() + 1, 1, inc.length, 8).setValues(inc);
   if (lines.length) {
     var now = Date.now();
@@ -132,8 +150,8 @@ function addSalary(p) {
   var sh = getSheet(SHEET.SALARY);
   sh.getRange(s.rowIndex, 7).setNumberFormat("@");
   sh.getRange(s.rowIndex, 7).setValue(date);
-  if (toBool(p.remember)) sh.getRange(s.rowIndex, 4, 1, 2).setValues([[gross, JSON.stringify(salaryLines(p.deductions))]]);
-  return jsonResponse({ ok: true, id: id, net: round2(paid - taken) });
+  if (toBool(p.remember)) sh.getRange(s.rowIndex, 4, 1, 2).setValues([[gross, JSON.stringify(planLines(p.deductions))]]);
+  return jsonResponse({ ok: true, id: id, net: round2(net) });
 }
 
 // A pay day with no salary (unpaid leave, a job change): pass it without adding anything.

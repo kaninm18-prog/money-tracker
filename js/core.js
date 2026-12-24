@@ -6,7 +6,7 @@
 // ════════════════════════════════════════════
 // Shown in Settings so you can tell whether the phone has the latest update.
 // Bump with every release: the date of the newest CHANGELOG.md heading (add .2, .3 for more the same day).
-var APP_VERSION = '2026.12.23';
+var APP_VERSION = '2026.12.24';
 var SCRIPT_URL = localStorage.getItem('moneyScriptUrl') || '';
 var API_TOKEN  = '';             // only in memory, and only while unlocked (it is stored encrypted — see js/lock.js)
 var viewMonth  = new Date().getMonth() + 1;
@@ -106,7 +106,7 @@ function round2(n) { return Math.round(n * 100) / 100; }
 // Expense / income forms: the amount is typed in the selected account's own currency
 var editingFx = null;
 function fxUpdate(p) {
-  var acct = getSelectedAcct(p + '-acct-list'), cur = acct ? curOf(acct) : 'THB', rate = acct ? rateOf(acct) : 1;
+  var acct = getPick(p + '-acct'), cur = acct ? curOf(acct) : 'THB', rate = acct ? rateOf(acct) : 1;
   var foreign = cur !== 'THB';
   document.getElementById(p + '-amount-label').textContent = 'Amount (' + (foreign ? cur : '฿') + ')';
   document.getElementById(p + '-prefix').textContent = curSym(cur);
@@ -612,47 +612,57 @@ function renderAll() {
 // ════════════════════════════════════════════
 //  FORM HELPERS
 // ════════════════════════════════════════════
-function renderCatGrid(gridId, cats, selected) {
-  var html = cats.map(function(c) {
-    var sel = selected===c.name ? ' selected' : '';
-    return '<div class="cat-option'+sel+'" data-name="'+escAttr(c.name)+'" onclick="selectCat(this)">' +
-      '<span class="cat-opt-icon">'+catIcon(c.name)+'</span>'+c.name+'</div>';
-  }).join('');
-  document.getElementById(gridId).innerHTML = html || '<p style="font-size:0.8rem;color:var(--text2)">No categories. Add some in Settings.</p>';
+// Category and account of the expense / income form: a field showing the choice; tapping it opens a window to pick
+// from (#pick-modal), so the form stays short however many categories and accounts there are. Field ids: fe-cat,
+// fe-acct (expense), fi-cat, fi-acct (income). The exact name is kept in data-value.
+var pickingField = '';
+function isAcctField(id) { return /-acct$/.test(id); }
+function setPick(id, value) {
+  var el = document.getElementById(id), a = isAcctField(id) ? acctByName(value) : null;
+  if (isAcctField(id) && !a) value = '';               // an account that is gone has to be chosen again
+  el.setAttribute('data-value', value || '');
+  el.classList.toggle('unset', !value);
+  el.innerHTML = '<span class="pick-text">' + (value ? (a ? acctIcon(a.type) : catIcon(value)) + ' ' + recEsc(value) : 'Choose…') + '</span><span class="pick-arrow">▾</span>';
 }
-
-function selectCat(el) {
-  el.closest('.cat-grid').querySelectorAll('.cat-option').forEach(function(x){x.classList.remove('selected');});
-  el.classList.add('selected');
-  if (el.closest('.cat-grid').id === 'fe-cat-grid') amountHint();
+function getPick(id) { return document.getElementById(id).getAttribute('data-value') || null; }
+// The accounts you enter expenses with most (your own entries of the last 90 days), at most 4, most used first
+function frequentAccounts() {
+  var from = new Date(); from.setDate(from.getDate() - 90);
+  var since = from.getFullYear() + '-' + pad(from.getMonth() + 1) + '-' + pad(from.getDate()), n = {};
+  learnRows().forEach(function(r){ if (r.date >= since) n[r.account] = (n[r.account] || 0) + 1; });
+  return accounts.filter(function(a){ return n[a.name] >= 2; })
+    .sort(function(a, b){ return n[b.name] - n[a.name] || a.name.localeCompare(b.name); }).slice(0, 4);
 }
-
-function getSelectedCat(gridId) {
-  var sel = document.getElementById(gridId).querySelector('.cat-option.selected');
-  if (!sel) return null;
-  // Read the exact name (stripping the icon from the text left an invisible U+FE0F behind)
-  return sel.getAttribute('data-name');
+function openPicker(id) {
+  pickingField = id;
+  var cur = getPick(id), html;
+  if (isAcctField(id)) {
+    var row = function(a) {
+      return '<div class="acct-option' + (a.name === cur ? ' selected' : '') + '" data-name="' + escAttr(a.name) + '" onclick="choosePick(this)">' + acctIcon(a.type) + ' ' + recEsc(a.name) + '</div>';
+    };
+    var top = id === 'fe-acct' ? frequentAccounts() : [];
+    var rest = sortedAccounts().filter(function(a){ return top.indexOf(a) < 0; });
+    html = (top.length ? '<div class="pick-head">Used most</div><div class="acct-list">' + top.map(row).join('') + '</div>' + (rest.length ? '<div class="pick-head">All others</div>' : '') : '') +
+      '<div class="acct-list">' + rest.map(row).join('') + '</div>';
+    if (!accounts.length) html = '<p class="balance-mode-desc">No accounts yet. Add one in Accounts tab first.</p>';
+  } else {
+    var cats = id === 'fe-cat' ? expCategories : incCategories;
+    html = cats.length ? '<div class="cat-grid">' + cats.map(function(c) {
+      return '<div class="cat-option' + (c.name === cur ? ' selected' : '') + '" data-name="' + escAttr(c.name) + '" onclick="choosePick(this)">' +
+        '<span class="cat-opt-icon">' + catIcon(c.name) + '</span>' + recEsc(c.name) + '</div>';
+    }).join('') + '</div>' : '<p class="balance-mode-desc">No categories. Add some in Settings.</p>';
+  }
+  document.getElementById('pick-title').textContent = isAcctField(id) ? 'Choose an account' : 'Choose a category';
+  document.getElementById('pick-body').innerHTML = html;
+  if (document.activeElement) document.activeElement.blur();      // the phone's keyboard would cover the window
+  openModal('pick-modal');
+  document.querySelector('#pick-modal .modal').scrollTop = 0;
 }
-
-function renderAcctList(listId, selected) {
-  var html = sortedAccounts().map(function(a) {
-    var sel = selected===a.name ? ' selected' : '';
-    return '<div class="acct-option'+sel+'" data-name="'+escAttr(a.name)+'" onclick="selectAcct(this)">'+acctIcon(a.type)+' '+a.name+'</div>';
-  }).join('');
-  document.getElementById(listId).innerHTML = html || '<p style="font-size:0.8rem;color:var(--text2)">No accounts yet. Add one in Accounts tab first.</p>';
-}
-
-function selectAcct(el) {
-  el.closest('.acct-list').querySelectorAll('.acct-option').forEach(function(x){x.classList.remove('selected');});
-  el.classList.add('selected');
-  var lid = el.closest('.acct-list').id;
-  if (lid === 'fe-acct-list') { fxUpdate('fe'); amountHint(); } else if (lid === 'fi-acct-list') fxUpdate('fi');
-}
-
-function getSelectedAcct(listId) {
-  var sel = document.getElementById(listId).querySelector('.acct-option.selected');
-  if (!sel) return null;
-  return sel.getAttribute('data-name');
+function choosePick(el) {
+  setPick(pickingField, el.getAttribute('data-name'));
+  closeModal('pick-modal');
+  if (isAcctField(pickingField)) fxUpdate(pickingField.substring(0, 2));
+  if (pickingField.indexOf('fe-') === 0) amountHint();
 }
 
 // ════════════════════════════════════════════

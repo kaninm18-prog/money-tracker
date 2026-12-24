@@ -144,3 +144,30 @@ test('deductions are not spending: summary, year review, trends, budgets, catego
   const again = b.api({ action: 'getAllTransactions', month: 12, year: 2026 }).transactions.find(t => t.id === d1.id);
   assert.equal(again.type, 'deduction'); assert.equal(again.amount, 2100);
 });
+
+test('extra income, a company-paid benefit (income and taken off again) and amounts left blank until pay day', () => {
+  const b = setup();
+  const lines = [{ type: 'Tax', amount: 2000 }, { name: 'Phone allowance', type: 'Extra income', amount: 500 },
+    { name: 'Housing loan interest', type: 'Company-paid benefit', amount: '', ask: true }];
+  assert.ok(b.api(Object.assign({}, PLAN, { deductions: lines })).ok);
+  assert.deepEqual(b.one().deductions.map(l => [l.type, l.amount, !!l.ask]),
+    [['Tax', 2000, false], ['Extra income', 500, false], ['Company-paid benefit', 0, true]]);
+  // the blank one has to be filled in; nothing is added until then
+  assert.match(b.add('2026-10-25', { deductions: lines }).error, /Enter the amount for Housing loan interest/);
+  assert.equal(b.bank(), 10000);
+  const filled = [lines[0], lines[1], Object.assign({}, lines[2], { amount: 8123.45 })];
+  const res = b.add('2026-10-25', { deductions: filled, id: 'Ib', remember: true });
+  near(res.net, 48500, 'the benefit does not reach the bank');
+  near(b.bank(), 58500);
+  assert.deepEqual(b.sheets.Income.rows.slice(1).map(r => [r[1], r[3]]),
+    [[50000, 'Salary'], [500, 'Salary · Phone allowance'], [8123.45, 'Salary · Housing loan interest']]);
+  assert.deepEqual(b.sheets.Expenses.rows.slice(1).map(r => [r[1], r[2], r[3], r[12]]),
+    [[2000, 'Tax', 'Tax', 'deduction'], [8123.45, 'Company-paid benefit', 'Housing loan interest', 'deduction']]);
+  assert.deepEqual(b.one().deductions.map(l => [l.amount, !!l.ask]), [[2000, false], [500, false], [0, true]], 'remember: still asked next time');
+  const yr = b.api({ action: 'getAnnualSummary', year: 2026 });
+  near(yr.totalIncome, 58623.45); near(yr.surplus, 48500); assert.equal(yr.totalExpenses, 0);
+  // a one-off benefit on the card, and 0 for a month without one
+  const r2 = b.add('2026-11-25', { deductions: [lines[0], lines[1], Object.assign({}, lines[2], { amount: 0 })],
+    extras: [{ name: 'Course', type: 'Company-paid benefit', amount: 900 }] });
+  near(r2.net, 48500); near(b.bank(), 107000);
+});

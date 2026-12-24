@@ -191,6 +191,39 @@ function step(name) { console.log('✓ ' + name); }
     assert.equal(backend.sheets.Income.rows.length - 1, 2, 'skipping adds nothing');
     step('oldest pay day first, "N more months waiting"; an old backend is told to update; No salary this month adds nothing');
 
+    // An amount left blank in Settings (company-paid benefit) and an extra income line: the card asks for it
+    await page.evaluate(() => { openSettings(); openSalarySetup(salaryPlans.filter(s => s.name === 'Side job')[0].rowIndex); });
+    await page.click('text=+ Add extra income');
+    const last = page.locator('#sal-set-lines .sal-setline').last();
+    await last.locator('.sal-xkind').selectOption('Company-paid benefit');
+    await last.locator('.sal-xname').fill('Housing loan interest');
+    assert.match(await page.textContent('#sal-set-net'), /7,760, before 1 to fill in/);
+    await shot(page, 'salary-setup-blank');
+    await page.click('#sal-set-save');
+    await page.waitForFunction(() => !document.querySelector('#salary-modal.open'));
+    await page.waitForFunction(() => /Housing loan interest/.test(document.getElementById('salary-list').textContent));
+    assert.match(await page.textContent('#settings-salary'), /1 to fill in on pay day/);
+    await page.evaluate(() => closeModal('settings-modal'));
+    const before = calls.filter(c => c.action === 'addSalary').length;
+    await page.click('.sal-add');
+    assert.match(await page.textContent('#toast'), /Enter the amount for Housing loan interest/);
+    assert.equal(calls.filter(c => c.action === 'addSalary').length, before, 'nothing sent while an amount is empty');
+    await page.locator('#salary-card').scrollIntoViewIfNeeded();
+    await shot(page, 'salary-card-blank');
+    await page.fill('[id$="-1"][id^=sal-d-]', '8100');
+    assert.equal(money(await page.textContent('[id^=sal-net-]')), 7760, 'a benefit does not change the net');
+    assert.match(await page.textContent('[id^=sal-hint-]'), /Check it against/);
+    await page.click('.sal-add');
+    await page.waitForFunction(() => /Salary added · .*7,760 to Bank/.test(document.getElementById('toast').textContent));
+    assert.deepEqual(backend.sheets.Income.rows.slice(-2).map(r => [r[1], r[3]]), [[8000, 'Side job'], [8100, 'Side job · Housing loan interest']]);
+    assert.deepEqual(backend.sheets.Expenses.rows.slice(-1).map(r => [r[1], r[2], r[12]])[0], [8100, 'Company-paid benefit', 'deduction']);
+    step('blank amount: the card waits for it; a company-paid benefit is income and taken off again, the net stays');
+
+    // a new pay day waiting again, so the lock has something to clear
+    backend.api({ action: 'setSalary', name: 'Third', account: 'Bank', dayOfMonth: 1, gross: 100, startDate: ym(0) + '-01', deductions: [] });
+    await page.evaluate(() => loadAll());
+    await page.waitForFunction(() => /Third/.test(document.getElementById('salary-list').textContent));
+
     // lock clears it; no console errors
     await page.evaluate(() => lockNow());
     assert.equal(await page.evaluate(() => document.getElementById('salary-list').innerHTML + salaryPlans.length + Object.keys(salaryDrafts).length), '00');

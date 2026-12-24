@@ -287,13 +287,11 @@
       </div>
       <div class="fx-hint" id="fe-fx" style="display:none"></div>
     </div>
-    <div class="form-group">
-      <label class="form-label">Category</label>
-      <div class="cat-grid" id="fe-cat-grid"></div>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Account</label>
-      <div class="acct-list" id="fe-acct-list"></div>
+    <div class="pick-row">
+      <div class="form-group"><label class="form-label">Category</label>
+        <button type="button" class="form-control pick-field" id="fe-cat" onclick="openPicker('fe-cat')"></button></div>
+      <div class="form-group"><label class="form-label">Account</label>
+        <button type="button" class="form-control pick-field" id="fe-acct" onclick="openPicker('fe-acct')"></button></div>
     </div>
     <div class="form-group">
       <label class="form-label">Note (optional)</label>
@@ -332,6 +330,17 @@
   </div>
 </div>
 
+<!-- ══ Picker (category or account of the expense / income form) ══ -->
+<div class="modal-overlay" id="pick-modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="pick-title">Category</div>
+    <div id="pick-body"></div>
+    <div style="height:12px"></div>
+    <button class="btn btn-ghost" onclick="closeModal('pick-modal')">Cancel</button>
+  </div>
+</div>
+
 <!-- ══ Income Modal ══ -->
 <div class="modal-overlay" id="income-modal">
   <div class="modal">
@@ -344,13 +353,11 @@
       </div>
       <div class="fx-hint" id="fi-fx" style="display:none"></div>
     </div>
-    <div class="form-group">
-      <label class="form-label">Category</label>
-      <div class="cat-grid" id="fi-cat-grid"></div>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Into Account</label>
-      <div class="acct-list" id="fi-acct-list"></div>
+    <div class="pick-row">
+      <div class="form-group"><label class="form-label">Category</label>
+        <button type="button" class="form-control pick-field" id="fi-cat" onclick="openPicker('fi-cat')"></button></div>
+      <div class="form-group"><label class="form-label">Into Account</label>
+        <button type="button" class="form-control pick-field" id="fi-acct" onclick="openPicker('fi-acct')"></button></div>
     </div>
     <div class="form-group">
       <label class="form-label">Note (optional)</label>
@@ -686,11 +693,12 @@
     </div>
     <div class="form-group"><label class="form-label">Gross salary, before deductions (฿)</label>
       <input type="number" class="form-control" id="sal-set-gross" step="0.01" inputmode="decimal" oninput="salSetupNet()"></div>
-    <div class="form-group"><label class="form-label">Deductions each month</label>
+    <div class="form-group"><label class="form-label">Deductions and extra income each month</label>
       <div id="sal-set-lines"></div>
-      <button class="nudge-btn ghost sal-addline" onclick="salSetupAddLine()">+ Add deduction</button>
+      <button class="nudge-btn ghost sal-addline" onclick="salSetupAddLine('Other deduction')">+ Add deduction</button>
+      <button class="nudge-btn ghost sal-addline" onclick="salSetupAddLine('Extra income')">+ Add extra income</button>
       <div class="sal-net" id="sal-set-net"></div>
-      <div class="balance-mode-desc">Take the amounts from your payslip. Leave a line empty if it doesn't apply. You can change any number on pay day.</div></div>
+      <div class="balance-mode-desc">Leave an amount blank if it changes every month: you fill it in on pay day. ✕ removes a line that doesn't apply.<br><b>Company-paid benefit</b> is something the company pays for you that counts as your income (e.g. housing loan interest): it is added as income and taken off again, so your bank balance doesn't move.</div></div>
     <div class="form-group"><label class="form-label">First pay day on or after</label>
       <input type="date" class="form-control" id="sal-set-start"></div>
     <div class="form-group"><span class="toggle-label">Active</span>
@@ -716,7 +724,7 @@
     </div>
     <div class="form-group"><label class="form-label">Note</label><input type="text" class="form-control" id="ded-note"></div>
     <div class="form-group"><label class="form-label">Account</label><select class="form-control" id="ded-acct"></select></div>
-    <div class="balance-mode-desc" style="margin-bottom:10px">Taken off your salary before it was paid. Not counted as spending.</div>
+    <div class="balance-mode-desc" id="ded-hint" style="margin-bottom:10px">Taken off your salary before it was paid. Not counted as spending.</div>
     <button class="btn btn-primary" onclick="saveDeduction()">Update</button>
     <div style="height:8px"></div>
     <button class="btn btn-ghost" onclick="deleteDeduction()">Delete</button>
