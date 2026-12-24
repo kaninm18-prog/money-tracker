@@ -176,8 +176,8 @@ function openExpenseForm(rowIndex) {
     editingFx = fxKeep(t);
     document.getElementById('fe-note').value   = t ? (t.note||'') : '';
     document.getElementById('fe-date').value   = t ? t.date : todayStr();
-    renderCatGrid('fe-cat-grid', expCategories, t ? t.category : null);
-    renderAcctList('fe-acct-list', t ? t.account : null);
+    setPick('fe-cat', t ? t.category : null);
+    setPick('fe-acct', t ? t.account : null);
     // repeat is set up when adding; existing repeats are managed in Settings → Recurring
     document.getElementById('fe-repeat-group').style.display = 'none';
     document.getElementById('fe-recurring').checked = t ? !!t.isRecurring : false;
@@ -193,8 +193,8 @@ function openExpenseForm(rowIndex) {
     document.getElementById('fe-recurrence-period').value = 'monthly';
     document.getElementById('fe-recurring-sub').style.display = 'none';
     setProjectPicker('fe-project', '');
-    renderCatGrid('fe-cat-grid', expCategories, null);
-    renderAcctList('fe-acct-list', null);
+    setPick('fe-cat', null);
+    setPick('fe-acct', null);
   }
   fxUpdate('fe');
   document.getElementById('fe-note-sugg').innerHTML = '';
@@ -208,8 +208,8 @@ function openEditExpense(rowIndex) { openExpenseForm(rowIndex); }
 function saveExpense() {
   var amount = parseFloat(document.getElementById('fe-amount').value);
   if (!amount || amount<=0) { toast('Enter a valid amount'); return; }
-  var cat  = getSelectedCat('fe-cat-grid');
-  var acct = getSelectedAcct('fe-acct-list');
+  var cat  = getPick('fe-cat');
+  var acct = getPick('fe-acct');
   if (!cat)  { toast('Select a category'); return; }
   if (!acct) { toast('Select an account'); return; }
   var note      = document.getElementById('fe-note').value.trim();
@@ -308,15 +308,15 @@ function openIncomeForm(rowIndex) {
     editingFx = fxKeep(t);
     document.getElementById('fi-note').value   = t ? (t.note||'') : '';
     document.getElementById('fi-date').value   = t ? t.date : todayStr();
-    renderCatGrid('fi-cat-grid', incCategories, t ? t.category : null);
-    renderAcctList('fi-acct-list', t ? t.account : null);
+    setPick('fi-cat', t ? t.category : null);
+    setPick('fi-acct', t ? t.account : null);
   } else {
     document.getElementById('fi-amount').value = '';
     editingFx = null;
     document.getElementById('fi-note').value   = '';
     document.getElementById('fi-date').value   = todayStr();
-    renderCatGrid('fi-cat-grid', incCategories, null);
-    renderAcctList('fi-acct-list', null);
+    setPick('fi-cat', null);
+    setPick('fi-acct', null);
   }
   fxUpdate('fi');
   openModal('income-modal');
@@ -328,8 +328,8 @@ function openEditIncome(rowIndex) { openIncomeForm(rowIndex); }
 function saveIncome() {
   var amount = parseFloat(document.getElementById('fi-amount').value);
   if (!amount || amount<=0) { toast('Enter a valid amount'); return; }
-  var cat  = getSelectedCat('fi-cat-grid');
-  var acct = getSelectedAcct('fi-acct-list');
+  var cat  = getPick('fi-cat');
+  var acct = getPick('fi-acct');
   if (!cat)  { toast('Select a category'); return; }
   if (!acct) { toast('Select an account'); return; }
   var note = document.getElementById('fi-note').value.trim();

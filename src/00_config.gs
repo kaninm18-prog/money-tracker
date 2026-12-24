@@ -20,7 +20,7 @@
 //    CategoryBudgets  → Category | MonthlyLimit | AlertThreshold | IsActive | AppliesToProjects
 //    RecurringExpenses→ Description | Amount | Category | Account | DayOfMonth | StartDate | Status | LastGenerated | ProjectId | Frequency | MonthOfYear | AskAmount
 //                       AskAmount TRUE = the amount changes each time: never created automatically; the app asks (fillRecurring).
-//    Salary           → Name | Account | DayOfMonth | Gross | Deductions (JSON [{name,type,amount}]) | StartDate | LastAdded | Status
+//    Salary           → Name | Account | DayOfMonth | Gross | Deductions (JSON [{name,type,amount,ask}]) | StartDate | LastAdded | Status
 //                       one row per salary: on its pay day the app shows a card to review, then addSalary adds the rows
 //    AllocationTargets→ Class | TargetPct
 //    NetWorthHistory  → Month (yyyy-MM) | Date | Accounts | Investments | Assets | NetWorth | Receivables  (one snapshot per month, latest wins)

@@ -10,12 +10,26 @@ var editingSalary = null;      // the salary open in the setup form
 var editingDeductionRow = null;
 var DEDUCTION_TYPES = ['Tax', 'Social Security', 'Provident fund', 'Other deduction'];
 var DEDUCTION_ICONS = { 'Tax': '🏛️', 'Social Security': '🛡️', 'Provident fund': '🏢', 'Other deduction': '➖' };
+// More income than the gross pay: paid with it, or paid by the company for you (taxed as income but never reaches your
+// account, e.g. housing loan interest: added as income and taken off again). Same names in src/26_salary.gs.
+var EXTRA_INCOME = 'Extra income', PAID_BENEFIT = 'Company-paid benefit';
+DEDUCTION_ICONS[EXTRA_INCOME] = '➕'; DEDUCTION_ICONS[PAID_BENEFIT] = '🎁';
+function salSign(type) { return type === EXTRA_INCOME ? '+฿' : type === PAID_BENEFIT ? '±฿' : '−฿'; }
+function salNoAmount(v) { return v === '' || v === null || v === undefined; }
+// A box's number, or '' while it is empty (an amount still to fill in, not zero)
+function salVal(v) { return String(v).trim() === '' ? '' : salNum(v); }
+function salLinesNet(lines) {
+  return lines.reduce(function(t, l) {
+    var a = salNum(l.amount);
+    return l.type === PAID_BENEFIT ? t : l.type === EXTRA_INCOME ? t + a : t - a;
+  }, 0);
+}
 function dedIcon(type) { return DEDUCTION_ICONS[type] || '➖'; }
 function salNum(v) { var n = parseFloat(v); return isNaN(n) ? 0 : Math.round(n * 100) / 100; }
 function salById(ri) { return salaryPlans.filter(function(s){ return s.rowIndex === ri; })[0] || null; }
 function salTypeOptions(sel, withIncome) {
-  return (withIncome ? '<option value="income"' + (sel === 'income' ? ' selected' : '') + '>Extra pay (income)</option>' : '') +
-    DEDUCTION_TYPES.map(function(t){ return '<option value="' + t + '"' + (t === sel ? ' selected' : '') + '>' + t + '</option>'; }).join('');
+  return (withIncome ? [EXTRA_INCOME, PAID_BENEFIT] : []).concat(DEDUCTION_TYPES)
+    .map(function(t){ return '<option value="' + t + '"' + (t === sel ? ' selected' : '') + '>' + t + '</option>'; }).join('');
 }
 
 // ════════════════════════════════════════════
@@ -25,14 +39,16 @@ function salDraftKey(s) { return s.name + '|' + s.pending[0]; }
 function salDraft(s) {
   var k = salDraftKey(s);
   if (!salaryDrafts[k]) salaryDrafts[k] = { gross: s.gross,
-    lines: (s.deductions || []).map(function(l){ return { name: l.name, type: l.type, amount: l.amount }; }), extra: [], remember: false };
+    lines: (s.deductions || []).map(function(l){ return { name: l.name, type: l.type, amount: l.ask ? '' : l.amount, ask: !!l.ask }; }), extra: [], remember: false };
   return salaryDrafts[k];
 }
 function salNet(d) {
-  var n = d.gross;
-  d.lines.forEach(function(l){ n -= l.amount; });
-  d.extra.forEach(function(x){ n += x.kind === 'income' ? x.amount : -x.amount; });
-  return Math.round(n * 100) / 100;
+  return Math.round((d.gross + salLinesNet(d.lines.concat(d.extra))) * 100) / 100;
+}
+// Under the net: what is still to fill in, or what to do with it
+function salNetHint(d) {
+  var n = d.lines.filter(function(l){ return salNoAmount(l.amount); }).length;
+  return n ? 'Fill in ' + (n === 1 ? 'the empty amount' : 'the ' + n + ' empty amounts') + ' first (0 if none).' : 'Check it against what arrived in your account.';
 }
 function renderSalaryCard() {
   var card = document.getElementById('salary-card');
@@ -45,7 +61,7 @@ function salaryCardHtml(s) {
   var d = salDraft(s), ri = s.rowIndex, date = s.pending[0], more = s.pending.length - 1;
   var amt = function(id, v, sign) {
     return '<div class="amount-wrap sal-amt"><span class="amount-prefix">' + (sign || '฿') + '</span>' +
-      '<input type="number" class="form-control" id="' + id + '" step="0.01" inputmode="decimal" value="' + (v || v === 0 ? v : '') + '" oninput="salInput(' + ri + ')"></div>';
+      '<input type="number" class="form-control" id="' + id + '" step="0.01" inputmode="decimal" placeholder="Amount" value="' + (v || v === 0 ? v : '') + '" oninput="salInput(' + ri + ')"></div>';
   };
   var html = '<div class="sal-block" id="sal-' + ri + '">' +
     '<div class="ask-head"><div class="ask-name">' + recEsc(s.name) + '</div>' +
@@ -54,19 +70,20 @@ function salaryCardHtml(s) {
     '<div class="sal-line sal-gross"><span class="sal-lbl">💼 Gross salary</span>' + amt('sal-g-' + ri, d.gross) + '</div>';
   d.lines.forEach(function(l, i) {
     html += '<div class="sal-line"><span class="sal-lbl">' + dedIcon(l.type) + ' ' + recEsc(l.name || l.type) +
-      (l.name ? '<span class="sal-type">' + recEsc(l.type) + '</span>' : '') + '</span>' + amt('sal-d-' + ri + '-' + i, l.amount, '−฿') + '</div>';
+      (l.name || l.type === PAID_BENEFIT ? '<span class="sal-type">' + (l.type === PAID_BENEFIT ? 'Counted as income, not paid to you' : recEsc(l.type)) + '</span>' : '') +
+      '</span>' + amt('sal-d-' + ri + '-' + i, l.amount, salSign(l.type)) + '</div>';
   });
   d.extra.forEach(function(x, j) {
     html += '<div class="sal-line sal-extra">' +
       '<input type="text" class="form-control sal-xname" id="sal-xn-' + ri + '-' + j + '" placeholder="e.g. Overtime" value="' + escAttr(x.name) + '" oninput="salInput(' + ri + ')">' +
-      '<select class="form-control sal-xkind" id="sal-xk-' + ri + '-' + j + '" onchange="salInput(' + ri + ')">' + salTypeOptions(x.kind, true) + '</select>' +
-      amt('sal-xa-' + ri + '-' + j, x.amount, x.kind === 'income' ? '+฿' : '−฿') +
+      '<select class="form-control sal-xkind" id="sal-xk-' + ri + '-' + j + '" onchange="salInput(' + ri + ')">' + salTypeOptions(x.type, true) + '</select>' +
+      amt('sal-xa-' + ri + '-' + j, x.amount, salSign(x.type)) +
       '<button class="sal-x" title="Remove" onclick="salRemoveLine(' + ri + ',' + j + ')">✕</button></div>';
   });
   var net = salNet(d);
   html += '<button class="nudge-btn ghost sal-addline" onclick="salAddLine(' + ri + ')">+ Add a line (bonus, overtime, another deduction)</button>' +
     '<div class="sal-net"><span>Net to your bank</span><b id="sal-net-' + ri + '" class="' + (net < 0 ? 'neg' : '') + '">' + fmtMoney(net) + '</b></div>' +
-    '<div class="balance-mode-desc">Check it against what arrived in your account.</div>' +
+    '<div class="balance-mode-desc" id="sal-hint-' + ri + '">' + salNetHint(d) + '</div>' +
     '<label class="sal-remember"><input type="checkbox" id="sal-rem-' + ri + '"' + (d.remember ? ' checked' : '') + ' onchange="salInput(' + ri + ')"> Use these amounts from now on</label>' +
     '<div class="sal-actions"><button class="btn btn-primary btn-sm sal-add" onclick="addSalaryNow(' + ri + ')">Add</button>' +
     '<button class="nudge-btn ghost sal-skip" onclick="skipSalaryNow(' + ri + ')">No salary this month</button></div></div>';
@@ -78,8 +95,8 @@ function salRead(ri) {
   var d = salDraft(s), v = function(id){ var el = document.getElementById(id); return el ? el.value : ''; };
   if (!document.getElementById('sal-g-' + ri)) return d;
   d.gross = salNum(v('sal-g-' + ri));
-  d.lines.forEach(function(l, i){ l.amount = salNum(v('sal-d-' + ri + '-' + i)); });
-  d.extra.forEach(function(x, j){ x.name = v('sal-xn-' + ri + '-' + j).trim(); x.kind = v('sal-xk-' + ri + '-' + j) || 'income'; x.amount = salNum(v('sal-xa-' + ri + '-' + j)); });
+  d.lines.forEach(function(l, i){ l.amount = salVal(v('sal-d-' + ri + '-' + i)); });
+  d.extra.forEach(function(x, j){ x.name = v('sal-xn-' + ri + '-' + j).trim(); x.type = v('sal-xk-' + ri + '-' + j) || EXTRA_INCOME; x.amount = salVal(v('sal-xa-' + ri + '-' + j)); });
   var rem = document.getElementById('sal-rem-' + ri); d.remember = !!(rem && rem.checked);
   return d;
 }
@@ -87,14 +104,15 @@ function salInput(ri) {
   var d = salRead(ri); if (!d) return;
   var el = document.getElementById('sal-net-' + ri), net = salNet(d);
   if (el) { el.textContent = fmtMoney(net); el.className = net < 0 ? 'neg' : ''; }
+  var hint = document.getElementById('sal-hint-' + ri); if (hint) hint.textContent = salNetHint(d);
   d.extra.forEach(function(x, j) {                  // the sign in front of an extra line follows its kind
     var box = document.getElementById('sal-xa-' + ri + '-' + j);
-    if (box) box.previousSibling.textContent = x.kind === 'income' ? '+฿' : '−฿';
+    if (box) box.previousSibling.textContent = salSign(x.type);
   });
 }
 function salAddLine(ri) {
   var d = salRead(ri); if (!d) return;
-  d.extra.push({ name: '', kind: 'income', amount: 0 });
+  d.extra.push({ name: '', type: EXTRA_INCOME, amount: '' });
   renderSalaryCard();
   var el = document.getElementById('sal-xn-' + ri + '-' + (d.extra.length - 1)); if (el) el.focus();
 }
@@ -113,14 +131,16 @@ function salResult(res, okMsg) {
 function addSalaryNow(ri) {
   var s = salById(ri), d = salRead(ri); if (!s || !d) return;
   if (!(d.gross > 0)) { toast('Enter the gross salary'); document.getElementById('sal-g-' + ri).focus(); return; }
+  var i = d.lines.findIndex(function(l){ return salNoAmount(l.amount); });
+  if (i >= 0) { toast('Enter the amount for ' + (d.lines[i].name || d.lines[i].type) + ' (0 if none)'); document.getElementById('sal-d-' + ri + '-' + i).focus(); return; }
   var net = salNet(d);
   if (net < 0) { toast('The deductions are more than the pay'); return; }
-  var deductions = d.lines.map(function(l){ return { name: l.name, type: l.type, amount: l.amount }; });
+  var deductions = d.lines.map(function(l){ return { name: l.name, type: l.type, amount: l.amount, ask: l.ask }; });
   var extras = [];
   d.extra.forEach(function(x) {
     if (!(x.amount > 0)) return;
-    if (x.kind === 'income') extras.push({ name: x.name, amount: x.amount });
-    else deductions.push({ name: x.name, type: x.kind, amount: x.amount });
+    var line = { name: x.name, type: x.type, amount: x.amount };
+    if (x.type === EXTRA_INCOME || x.type === PAID_BENEFIT) extras.push(line); else deductions.push(line);
   });
   var key = salDraftKey(s), btn = document.querySelector('#sal-' + ri + ' .sal-add');
   btn.disabled = true; btn.textContent = 'Adding…';
@@ -151,36 +171,39 @@ function renderSalarySettings() {
   if (btn) btn.textContent = salaryPlans.length ? '+ Add another salary' : '+ Set up salary';
   if (!salaryPlans.length) { el.innerHTML = '<div class="balance-mode-desc">Not set up yet.</div>'; return; }
   el.innerHTML = salaryPlans.map(function(s) {
-    var ded = (s.deductions || []).reduce(function(t, l){ return t + l.amount; }, 0);
-    var sub = 'Day ' + s.dayOfMonth + ' · ' + recEsc(s.account) + ' · deductions ' + fmtMoney(ded) + (s.status !== 'active' ? ' · Paused' : '');
+    var lines = s.deductions || [], ask = lines.filter(function(l){ return l.ask; }).length;
+    var sub = 'Day ' + s.dayOfMonth + ' · ' + recEsc(s.account) + ' · ' + lines.length + (lines.length === 1 ? ' line' : ' lines') + (ask ? ', ' + ask + ' to fill in on pay day' : '') + (s.status !== 'active' ? ' · Paused' : '');
     return '<div class="rec-row' + (s.status !== 'active' ? ' rec-paused' : '') + '" onclick="openSalarySetup(' + s.rowIndex + ')">' +
       '<div class="rec-main"><div class="rec-name">💼 ' + recEsc(s.name) + '</div><div class="rec-sub">' + sub + '</div></div>' +
-      '<div class="rec-amt sal-gross-amt">' + fmtMoney(s.gross) + '<div class="rec-sub">net ' + fmtMoney(s.gross - ded) + '</div></div></div>';
+      '<div class="rec-amt sal-gross-amt">' + fmtMoney(s.gross) + '<div class="rec-sub">net ' + (ask ? '~' : '') + fmtMoney(s.gross + salLinesNet(lines)) + '</div></div></div>';
   }).join('');
 }
 function salLineHtml(l) {
   return '<div class="sal-line sal-extra sal-setline">' +
     '<input type="text" class="form-control sal-xname" placeholder="Name (optional)" value="' + escAttr(l.name || '') + '">' +
-    '<select class="form-control sal-xkind">' + salTypeOptions(l.type, false) + '</select>' +
-    '<div class="amount-wrap sal-amt"><span class="amount-prefix">฿</span><input type="number" class="form-control" step="0.01" inputmode="decimal" value="' + (l.amount || '') + '" oninput="salSetupNet()"></div>' +
+    '<select class="form-control sal-xkind" onchange="salSetupNet()">' + salTypeOptions(l.type, true) + '</select>' +
+    '<div class="amount-wrap sal-amt"><span class="amount-prefix">฿</span><input type="number" class="form-control" step="0.01" inputmode="decimal" placeholder="Ask me" value="' + (l.ask || salNoAmount(l.amount) ? '' : l.amount) + '" oninput="salSetupNet()"></div>' +
     '<button class="sal-x" title="Remove" onclick="this.parentNode.remove();salSetupNet()">✕</button></div>';
 }
 function salSetupLines() {
   var out = [];
   document.querySelectorAll('#sal-set-lines .sal-setline').forEach(function(row) {
-    var amt = salNum(row.querySelector('input[type=number]').value);
-    if (amt > 0) out.push({ name: row.querySelector('.sal-xname').value.trim(), type: row.querySelector('.sal-xkind').value, amount: amt });
+    var amt = salVal(row.querySelector('input[type=number]').value);
+    var l = { name: row.querySelector('.sal-xname').value.trim(), type: row.querySelector('.sal-xkind').value, amount: amt };
+    if (salNoAmount(amt)) l.ask = true;               // left blank: typed in on the card each pay day
+    out.push(l);
   });
   return out;
 }
 function salSetupNet() {
   var g = salNum(document.getElementById('sal-set-gross').value);
-  var ded = salSetupLines().reduce(function(t, l){ return t + l.amount; }, 0);
-  document.getElementById('sal-set-net').textContent = g > 0 ? 'Net to your bank: ' + fmtMoney(g - ded) : '';
+  var lines = salSetupLines(), ask = lines.filter(function(l){ return l.ask; }).length;
+  document.getElementById('sal-set-net').textContent = g > 0 ? 'Net to your bank: ' + fmtMoney(g + salLinesNet(lines)) + (ask ? ', before ' + ask + ' to fill in' : '') : '';
 }
-function salSetupAddLine() {
-  document.getElementById('sal-set-lines').insertAdjacentHTML('beforeend', salLineHtml({ type: 'Other deduction' }));
+function salSetupAddLine(type) {
+  document.getElementById('sal-set-lines').insertAdjacentHTML('beforeend', salLineHtml({ type: type }));
   var rows = document.querySelectorAll('#sal-set-lines .sal-setline'); rows[rows.length - 1].querySelector('.sal-xname').focus();
+  salSetupNet();
 }
 function openSalarySetup(ri) {
   var s = ri ? salById(ri) : null;
@@ -236,7 +259,11 @@ function openEditDeduction(rowIndex) {
   editingDeductionRow = rowIndex;
   document.getElementById('ded-amount').value = t.amount;
   document.getElementById('ded-date').value = t.date;
-  document.getElementById('ded-type').innerHTML = salTypeOptions(DEDUCTION_TYPES.indexOf(t.category) >= 0 ? t.category : 'Other deduction', false);
+  document.getElementById('ded-type').innerHTML = t.category === PAID_BENEFIT ? '<option>' + PAID_BENEFIT + '</option>'
+    : salTypeOptions(DEDUCTION_TYPES.indexOf(t.category) >= 0 ? t.category : 'Other deduction', false);
+  document.getElementById('ded-hint').textContent = t.category === PAID_BENEFIT
+    ? 'Paid by your company for you: there is an income entry of the same amount. Change both, so your balance stays right.'
+    : 'Taken off your salary before it was paid. Not counted as spending.';
   document.getElementById('ded-note').value = t.note || '';
   document.getElementById('ded-acct').innerHTML = accounts.map(function(a){ return '<option>' + recEsc(a.name) + '</option>'; }).join('');
   document.getElementById('ded-acct').value = t.account;

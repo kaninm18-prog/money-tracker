@@ -218,8 +218,8 @@ function step(name) { console.log('✓ ' + name); }
     await page.evaluate(() => openExpenseForm());
     await page.fill('#fe-amount', '321');
     await page.fill('#fe-note', 'PrivateNoteQQQ offline');
-    await page.click('#fe-cat-grid .cat-option >> nth=0');
-    await page.click('#fe-acct-list .acct-option >> nth=0');
+    await page.click('#fe-cat'); await page.click('#pick-modal .cat-option >> nth=0');
+    await page.click('#fe-acct'); await page.click('#pick-modal .acct-option >> nth=0');
     await page.click('#save-expense-btn');
     await page.waitForFunction(() => getQueue().length === 1);
     assert.match(await page.textContent('#sync-badge'), /1 waiting/);

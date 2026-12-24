@@ -139,8 +139,8 @@ function quickFill(key, amountOverride) {
   var amt = amountOverride || h.typical, acct = acctByName(h.account) ? h.account : null;
   document.getElementById('fe-amount').value = acct && curOf(acct) !== 'THB' ? round2(amt / rateOf(acct)) : amt;
   document.getElementById('fe-note').value = h.label;
-  renderCatGrid('fe-cat-grid', expCategories, h.category);
-  renderAcctList('fe-acct-list', acct);
+  setPick('fe-cat', h.category);
+  setPick('fe-acct', acct);
   fxUpdate('fe');
   setTimeout(function(){ var a = document.getElementById('fe-amount'); a.focus(); a.select && a.select(); }, 320);
 }
@@ -162,8 +162,8 @@ function applyNoteSugg(key) {
   var h = habitByKey(key); if (!h) return;
   var amt = document.getElementById('fe-amount');
   document.getElementById('fe-note').value = h.label;
-  renderCatGrid('fe-cat-grid', expCategories, h.category);
-  if (acctByName(h.account)) renderAcctList('fe-acct-list', h.account);
+  setPick('fe-cat', h.category);
+  if (acctByName(h.account)) setPick('fe-acct', h.account);
   if (!amt.value) amt.value = h.typical;
   document.getElementById('fe-note-sugg').innerHTML = '';
   fxUpdate('fe'); amountHint();
@@ -171,7 +171,7 @@ function applyNoteSugg(key) {
 // Placeholder shows your usual amount for the chosen category + account
 function amountHint() {
   var amt = document.getElementById('fe-amount'); if (!amt) return;
-  var cat = getSelectedCat('fe-cat-grid'), acct = getSelectedAcct('fe-acct-list');
+  var cat = getPick('fe-cat'), acct = getPick('fe-acct');
   var hs = buildHabits().filter(function(h){ return h.category === cat && (!acct || h.account === acct); });
   var vals = []; hs.forEach(function(h){ h.rows.slice(-10).forEach(function(r){ vals.push(r.amount); }); });
   amt.placeholder = vals.length >= 3 && !privacyOn ? 'usually ' + niceAmount(median(vals)) : '0';
