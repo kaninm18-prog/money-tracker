@@ -2,6 +2,9 @@
 
 One line per change the user would notice. Newest first.
 
+## 2026-12-26
+- Expense form: **Account** is now on the left and **Category** on the right.
+
 ## 2026-12-24
 - Salary: a line can now be **Extra income** (paid with your salary) or a **Company-paid benefit** (the company pays it for you but it counts as your income, like housing loan interest: it is added as income and taken off again, so your bank balance doesn't move). Leave any line's amount **blank** in Settings → Salary when it changes every month: the pay-day card then waits until you fill it in. Needs the backend redeployed (it deploys from `main` automatically).
 - Adding an expense or income: the form is much shorter. **Category** and **Account** are now two fields side by side; tap one to pick in its own window (categories as icon cards, accounts as a list). For expenses, the accounts you used most in the last 90 days are at the top.
