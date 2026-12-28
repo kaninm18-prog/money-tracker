@@ -2,6 +2,9 @@
 
 One line per change the user would notice. Newest first.
 
+## 2026-12-28
+- Income form: the account is now on the left and **Category** on the right, like the expense form.
+
 ## 2026-12-26
 - Expense form: **Account** is now on the left and **Category** on the right.
 
