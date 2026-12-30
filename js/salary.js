@@ -178,12 +178,21 @@ function renderSalarySettings() {
       '<div class="rec-amt sal-gross-amt">' + fmtMoney(s.gross) + '<div class="rec-sub">net ' + (ask ? '~' : '') + fmtMoney(s.gross + salLinesNet(lines)) + '</div></div></div>';
   }).join('');
 }
+// A deduction or a company-paid benefit can name a loan in the Wealth Planner (the housing loan paid through payroll):
+// its rows are then sent to the Wealth Planner, where they pre-fill that loan's monthly card. The money here is unchanged.
+var SAL_LOAN_TYPES = ['Other deduction', PAID_BENEFIT];
+function salLoanVis(sel) {
+  var box = sel.parentNode.querySelector('.sal-xloan');
+  if (box) box.style.display = SAL_LOAN_TYPES.indexOf(sel.value) >= 0 ? '' : 'none';
+}
 function salLineHtml(l) {
+  var loanable = SAL_LOAN_TYPES.indexOf(l.type) >= 0;
   return '<div class="sal-line sal-extra sal-setline">' +
     '<input type="text" class="form-control sal-xname" placeholder="Name (optional)" value="' + escAttr(l.name || '') + '">' +
-    '<select class="form-control sal-xkind" onchange="salSetupNet()">' + salTypeOptions(l.type, true) + '</select>' +
+    '<select class="form-control sal-xkind" onchange="salSetupNet();salLoanVis(this)">' + salTypeOptions(l.type, true) + '</select>' +
     '<div class="amount-wrap sal-amt"><span class="amount-prefix">฿</span><input type="number" class="form-control" step="0.01" inputmode="decimal" placeholder="Ask me" value="' + (l.ask || salNoAmount(l.amount) ? '' : l.amount) + '" oninput="salSetupNet()"></div>' +
-    '<button class="sal-x" title="Remove" onclick="this.parentNode.remove();salSetupNet()">✕</button></div>';
+    '<button class="sal-x" title="Remove" onclick="this.parentNode.remove();salSetupNet()">✕</button>' +
+    '<input type="text" class="form-control sal-xloan" placeholder="Pays a loan? Its name in Wealth Planner (optional)" value="' + escAttr(l.loan || '') + '"' + (loanable ? '' : ' style="display:none"') + '></div>';
 }
 function salSetupLines() {
   var out = [];
@@ -191,6 +200,8 @@ function salSetupLines() {
     var amt = salVal(row.querySelector('input[type=number]').value);
     var l = { name: row.querySelector('.sal-xname').value.trim(), type: row.querySelector('.sal-xkind').value, amount: amt };
     if (salNoAmount(amt)) l.ask = true;               // left blank: typed in on the card each pay day
+    var loan = row.querySelector('.sal-xloan');
+    if (loan && SAL_LOAN_TYPES.indexOf(l.type) >= 0 && loan.value.trim()) l.loan = loan.value.trim();
     out.push(l);
   });
   return out;

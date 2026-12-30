@@ -171,3 +171,41 @@ test('extra income, a company-paid benefit (income and taken off again) and amou
     extras: [{ name: 'Course', type: 'Company-paid benefit', amount: 900 }] });
   near(r2.net, 48500); near(b.bank(), 107000);
 });
+
+// ── a loan paid through the payroll (exported for the Wealth Planner's loan card) ──
+test('a salary line can name a loan: its deduction row is marked, the export lists it, the money is unchanged', () => {
+  const b = setup();
+  b.api(Object.assign({}, PLAN, { deductions: PLAN.deductions.concat([
+    { name: 'Housing loan', type: 'Other deduction', amount: 20000, loan: 'KBank mortgage' },
+    { name: 'Loan interest', type: 'Company-paid benefit', amount: 8875.5, loan: 'KBank mortgage' },
+    { name: 'Tax', type: 'Tax', amount: 0, loan: 'ignored on a tax line' }]) }));
+  const lines = b.one().deductions;
+  assert.equal(lines.find(l => l.name === 'Housing loan').loan, 'KBank mortgage');
+  assert.equal(lines.find(l => l.name === 'Loan interest').loan, 'KBank mortgage');
+  assert.equal(lines.find(l => l.type === 'Tax' && l.name === 'Tax').loan, undefined, 'only a deduction or a benefit can pay a loan');
+  const before = b.bank();
+  // the card sends the lines without the loan names (as js/salary.js does): the saved ones are kept
+  const cardLines = b.one().deductions.map(l => ({ name: l.name, type: l.type, amount: l.amount }));
+  assert.ok(b.add('2026-10-25', { deductions: cardLines, id: 'Isal1', remember: true }).ok);
+  near(b.bank(), before + 50000 - 750 - 2000 - 2500 - 1000 - 20000, 'the benefit adds and takes off the same');
+  const rows = b.sheets.Expenses.rows;
+  assert.deepEqual(Array.from(rows[0]).slice(12, 15), ['Kind', 'Loan', 'LoanPart']);
+  const marked = rows.slice(1).filter(r => r[13]).map(r => [r[3], r[13], r[14], r[1]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(marked)), [['Housing loan', 'KBank mortgage', 'payment', 20000], ['Loan interest', 'KBank mortgage', 'interest', 8875.5]]);
+  assert.equal(b.one().deductions.find(l => l.name === 'Housing loan').loan, 'KBank mortgage', 'remember keeps the loan names');
+  const ex = JSON.parse(JSON.stringify(b.sheets._Export_LoanPayments.rows));
+  assert.deepEqual(ex[0], ['Id', 'Date', 'Loan', 'Part', 'Amount']);
+  assert.deepEqual(ex.slice(1).map(r => r.slice(1)), [['2026-10-25', 'KBank mortgage', 'payment', 20000], ['2026-10-25', 'KBank mortgage', 'interest', 8875.5]]);
+  // rebuilt on every load: a deleted row leaves the export
+  const hid = ex[1][0];
+  b.api({ action: 'deleteExpense', id: hid, rowIndex: rows.findIndex(r => r[10] === hid) + 1 });
+  b.api({ action: 'bootstrap' });
+  assert.equal(b.sheets._Export_LoanPayments.rows.length, 2, 'only the interest row is left');
+});
+
+test('no line names a loan: no export tab is made', () => {
+  const b = setup();
+  b.api(PLAN); b.add('2026-10-25');
+  b.api({ action: 'bootstrap' });
+  assert.equal(b.sheets._Export_LoanPayments, undefined);
+});
