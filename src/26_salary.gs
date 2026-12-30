@@ -14,6 +14,14 @@
 var DEDUCTION_TYPES = ["Tax", "Social Security", "Provident fund", "Other deduction"];
 var EXTRA_INCOME = "Extra income", PAID_BENEFIT = "Company-paid benefit";
 var KIND_COL = 13;                                        // Expenses.Kind
+// A loan paid through the payroll (Arm's housing loan: the installment is an "Other deduction" and the interest the company
+// pays is a "Company-paid benefit"). Such a line can name a loan in the Wealth Planner: its deduction row is then marked
+// with that name (Expenses.Loan) and the part it is (Expenses.LoanPart: payment or interest), and _Export_LoanPayments
+// lists those rows, so the Wealth Planner's monthly loan card is pre-filled from what payroll actually paid. The money
+// here doesn't change: the rows are the same deductions as before, only marked.
+var LOAN_TYPES = ["Other deduction", PAID_BENEFIT];
+var LOAN_COL = 14;                                        // Expenses.Loan, then LoanPart
+var LOAN_EXPORT_HEADER = ["Id", "Date", "Loan", "Part", "Amount"];
 
 // One row of the Expenses sheet (the raw values) → is it a salary deduction?
 function isDeduction(d) { return String(d[KIND_COL - 1] || "") === "deduction"; }
@@ -28,6 +36,8 @@ function salaryLines(list) {
     if (amt < 0) amt = 0;
     var o = { name: String(l.name || "").replace(/\s+/g, " ").trim().substring(0, 60), type: type, amount: amt };
     if (toBool(l.ask) || isBlank(l.amount)) o.ask = true;
+    var loan = String(l.loan || "").replace(/\s+/g, " ").trim().substring(0, 60);
+    if (loan && LOAN_TYPES.indexOf(type) >= 0) o.loan = loan;          // a Wealth Planner loan this line pays (see below)
     out.push(o);
   });
   return out;
@@ -128,7 +138,8 @@ function addSalary(p) {
   var empty = (Array.isArray(p.deductions) ? p.deductions : []).filter(function(l){ return l && isBlank(l.amount); })[0];
   if (empty) return jsonResponse({ ok: false, error: "Enter the amount for " + (empty.name || empty.type || "every line") + " (0 if none)" });
   var oneOff = salaryLines(p.extras).map(function(x){ if (x.type !== PAID_BENEFIT) x.type = EXTRA_INCOME; return x; });
-  var all = salaryLines(p.deductions).concat(oneOff).filter(function(l){ return l.amount > 0; });
+  var planned = withLoans(salaryLines(p.deductions), s.deductions);   // the card doesn't send the loan names: keep the saved ones
+  var all = planned.concat(oneOff).filter(function(l){ return l.amount > 0; });
   var extras = all.filter(function(l){ return l.type === EXTRA_INCOME || l.type === PAID_BENEFIT; });
   var lines = all.filter(function(l){ return l.type !== EXTRA_INCOME; });
   var net = gross + linesNet(all);
@@ -141,16 +152,21 @@ function addSalary(p) {
   incSh.getRange(incSh.getLastRow() + 1, 1, inc.length, 8).setValues(inc);
   if (lines.length) {
     var now = Date.now();
+    var anyLoan = lines.some(function(l){ return l.loan; });
     var exp = lines.map(function(l, k) {
-      return [date, l.amount, l.type, l.name || l.type, s.account, "FALSE", "", "", "", "", id + "-D" + (k + 1), now, "deduction"];
+      var row = [date, l.amount, l.type, l.name || l.type, s.account, "FALSE", "", "", "", "", id + "-D" + (k + 1), now, "deduction"];
+      if (anyLoan) row.push(l.loan || "", l.loan ? (l.type === PAID_BENEFIT ? "interest" : "payment") : "");
+      return row;
     });
     ensureHeaders(expSh, 12, ["CreatedAt", "Kind"]);
-    expSh.getRange(expSh.getLastRow() + 1, 1, exp.length, KIND_COL).setValues(exp);
+    if (anyLoan) ensureHeaders(expSh, LOAN_COL, ["Loan", "LoanPart"]);
+    expSh.getRange(expSh.getLastRow() + 1, 1, exp.length, exp[0].length).setValues(exp);
   }
   var sh = getSheet(SHEET.SALARY);
   sh.getRange(s.rowIndex, 7).setNumberFormat("@");
   sh.getRange(s.rowIndex, 7).setValue(date);
-  if (toBool(p.remember)) sh.getRange(s.rowIndex, 4, 1, 2).setValues([[gross, JSON.stringify(planLines(p.deductions))]]);
+  if (toBool(p.remember)) sh.getRange(s.rowIndex, 4, 1, 2).setValues([[gross, JSON.stringify(planLines(planned))]]);
+  if (lines.some(function(l){ return l.loan; })) { try { writeLoanPayments(); } catch (e) {} }   // the export is also rebuilt on every load
   return jsonResponse({ ok: true, id: id, net: round2(net) });
 }
 
@@ -163,4 +179,33 @@ function skipSalary(p) {
   sh.getRange(s.rowIndex, 7).setNumberFormat("@");
   sh.getRange(s.rowIndex, 7).setValue(String(p.dueDate));
   return jsonResponse({ ok: true });
+}
+
+// The saved loan name of each line, for lines sent without one (matched by name and type)
+function withLoans(lines, saved) {
+  return lines.map(function(l) {
+    if (l.loan || LOAN_TYPES.indexOf(l.type) < 0) return l;
+    var m = (saved || []).filter(function(x){ return x.loan && x.type === l.type && x.name === l.name; })[0];
+    if (m) l.loan = m.loan;
+    return l;
+  });
+}
+// _Export_LoanPayments → Id | Date | Loan | Part | Amount: every salary deduction marked with a loan (rebuilt whole, read by
+// the Wealth Planner). Returns how many rows, or -1 when nothing is marked and the tab was never made.
+function writeLoanPayments() {
+  var rows = [LOAN_EXPORT_HEADER];
+  ensureRowIds(SHEET.EXPENSES);
+  sheetValues(getSheet(SHEET.EXPENSES)).slice(1).forEach(function(d) {
+    var loan = String(d[LOAN_COL - 1] || "").trim();
+    if (!loan || !isDeduction(d)) return;
+    rows.push([String(d[10] || ""), formatDate(d[0]), loan, String(d[LOAN_COL] || "payment"), round2(toFloat(d[1]))]);
+  });
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (rows.length === 1 && !ss.getSheetByName(SHEET.LOAN_PAYMENTS)) return -1;
+  var sh = getSheet(SHEET.LOAN_PAYMENTS);
+  sh.clearContents();
+  sh.getRange(1, 2, rows.length, 1).setNumberFormat("@");    // dates stay plain text
+  sh.getRange(1, 1, rows.length, 5).setValues(rows);
+  sh.getRange(1, 1, 1, 5).setFontWeight("bold");
+  return rows.length - 1;
 }

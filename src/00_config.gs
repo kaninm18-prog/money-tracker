@@ -26,6 +26,9 @@
 //    NetWorthHistory  → Month (yyyy-MM) | Date | Accounts | Investments | Assets | NetWorth | Receivables  (one snapshot per month, latest wins)
 //    _Prices          → scratch sheet (hidden) where GOOGLEFINANCE formulas are evaluated
 //    _Export_LinkedFlows → Id | Date | Account | Amount | Currency  (hidden; rebuilt whole, read by the Wealth Planner)
+//    _Export_LoanPayments → Id | Date | Loan | Part (payment / interest) | Amount  (hidden; salary deductions marked with a Wealth
+//                       Planner loan, rebuilt whole, read by the Wealth Planner: src/26_salary.gs)
+//    Expenses adds … | Kind | Loan | LoanPart on salary deductions that pay a loan
 //                       one row per transfer into (+) or out of (−) a linked account; Account = its LinkedTo name
 //  Wealth Planner tabs read (spreadsheet id in Script Property WEALTH_SHEET_ID, see 25_linked_accounts.gs):
 //    _Export_Values    → Account | Currency | Value | ValueTHB | AsOf
@@ -48,6 +51,7 @@ var SHEET = {
   NETWORTH:     "NetWorthHistory",
   PRICES:       "_Prices",
   LINKED_FLOWS: "_Export_LinkedFlows",
-  SALARY:       "Salary"
+  SALARY:       "Salary",
+  LOAN_PAYMENTS: "_Export_LoanPayments"
 };
 

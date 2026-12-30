@@ -63,6 +63,10 @@ function getSheet(name) {
         sh.appendRow(["Id","Date","Account","Amount","Currency"]);
         sh.hideSheet();
         break;
+      case SHEET.LOAN_PAYMENTS:
+        sh.appendRow(LOAN_EXPORT_HEADER);
+        sh.hideSheet();
+        break;
       case SHEET.SALARY:
         sh.appendRow(["Name","Account","DayOfMonth","Gross","Deductions","StartDate","LastAdded","Status"]);
         sh.getRange(2, 6, 998, 2).setNumberFormat("@");   // StartDate, LastAdded stay plain text

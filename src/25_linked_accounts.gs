@@ -164,5 +164,6 @@ function syncWealth() {
     try { out.dividends = syncDividends(); } catch (e) { out.dividends = { ok: false, error: e.message }; }
   }
   if (anyLinkedAccount()) out.flows = writeLinkedFlows();
+  try { out.loans = writeLoanPayments(); } catch (e) { out.loans = { ok: false, error: e.message }; }
   return out;
 }

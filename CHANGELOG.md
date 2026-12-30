@@ -2,6 +2,9 @@
 
 One line per change the user would notice. Newest first.
 
+## 2026-12-30
+- Salary: a deduction or a company-paid benefit can now name a loan in Wealth Planner (in the salary's settings, under the line). Each pay day those rows are sent to Wealth Planner, where they pre-fill that loan's monthly card with what payroll actually paid (the installment, and the interest the company pays). Nothing changes in your balances here. Needs the backend redeployed (it deploys from `main` automatically).
+
 ## 2026-12-28
 - Income form: the account is now on the left and **Category** on the right, like the expense form.
 

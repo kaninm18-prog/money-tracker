@@ -197,11 +197,16 @@ function step(name) { console.log('✓ ' + name); }
     const last = page.locator('#sal-set-lines .sal-setline').last();
     await last.locator('.sal-xkind').selectOption('Company-paid benefit');
     await last.locator('.sal-xname').fill('Housing loan interest');
+    // it can name a Wealth Planner loan (shown only for a deduction or a benefit)
+    assert.equal(await last.locator('.sal-xloan').isVisible(), true);
+    assert.equal(await page.locator('#sal-set-lines .sal-setline').first().locator('.sal-xloan').isVisible(), false, 'not on a tax / social security line');
+    await last.locator('.sal-xloan').fill('KBank mortgage');
     assert.match(await page.textContent('#sal-set-net'), /7,760, before 1 to fill in/);
     await shot(page, 'salary-setup-blank');
     await page.click('#sal-set-save');
     await page.waitForFunction(() => !document.querySelector('#salary-modal.open'));
     await page.waitForFunction(() => /Housing loan interest/.test(document.getElementById('salary-list').textContent));
+    assert.equal(calls.filter(c => c.action === 'setSalary').pop().deductions.find(l => l.name === 'Housing loan interest').loan, 'KBank mortgage');
     assert.match(await page.textContent('#settings-salary'), /1 to fill in on pay day/);
     await page.evaluate(() => closeModal('settings-modal'));
     const before = calls.filter(c => c.action === 'addSalary').length;
